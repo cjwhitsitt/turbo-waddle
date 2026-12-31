@@ -51,11 +51,10 @@ function GroupControl({ file, onGroup }: Pick<FileResultProps, 'file' | 'onGroup
   const chosen = choices.some(({ id }) => id === entry.groupOverride) ? entry.groupOverride : null;
   return (
     <div class="control">
-      <label for={controlId}>
-        Display group<span class="visually-hidden"> of {entry.path}</span>
-      </label>
+      <label for={controlId}>Display group</label>
       <select
         id={controlId}
+        aria-label={`Display group of ${entry.path}`}
         value={chosen ?? ''}
         onChange={(event) => onGroup(entry.id, event.currentTarget.value || null, controlId)}
       >
@@ -85,11 +84,10 @@ function LocaleControl({ file, locales, onLocale }: Pick<FileResultProps, 'file'
 
   return (
     <div class="control">
-      <label for={controlId}>
-        Locale<span class="visually-hidden"> of {entry.path}</span>
-      </label>
+      <label for={controlId}>Locale</label>
       <select
         id={controlId}
+        aria-label={`Locale of ${entry.path}`}
         value={isTyping ? OTHER : locale}
         onChange={({ currentTarget: { value } }) => {
           if (value === OTHER) setIsTyping(true);

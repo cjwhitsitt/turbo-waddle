@@ -153,7 +153,7 @@ test('acceptance 11: changing a platform, group or locale updates the results wi
   expect(await readsOf(page)).toEqual(before);
 });
 
-test('acceptance 12: everything works offline, without a single request', async ({ page, context, otherOrigin }) => {
+test('acceptance 12: everything works offline, without a single request', async ({ page, context, browserName, otherOrigin }) => {
   await open(page);
   const requests = recordRequests(page);
   // The policy doesn't cover the worker, so first show that a request from it would be counted.
@@ -162,8 +162,17 @@ test('acceptance 12: everything works offline, without a single request', async 
   await expect.poll(() => requests).toEqual([url]);
   requests.length = 0;
 
-  await context.setOffline(true);
-  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  if (browserName === 'webkit') {
+    // Playwright's offline mode also stops WebKit from reading a Blob that is only in memory, so
+    // no page could read a file. Refusing every request takes the network away without that.
+    await context.route(/^https?:/, (route) => route.abort());
+    await context.routeWebSocket(/./, (socket) => socket.close());
+    expect(await page.evaluate(tryFetch, '/')).toBe('blocked');
+    requests.length = 0;
+  } else {
+    await context.setOffline(true);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  }
   await runFullFlow(page, fixtureSet('watch-two-sizes'), fixture('png-3840x2160').path);
   expect(requests).toEqual([]);
 });

@@ -248,6 +248,8 @@ Check these by hand, because no automated test covers them:
 
 - [ ] Drop a real folder with locale folders in it on the page in Safari and in Firefox. The tests
       drop a real folder only in Chromium.
+- [ ] Load the page in Safari, turn off Wi-Fi and check a folder. The test tool can't take Safari's
+      engine offline without also stopping it from reading files, so that test blocks requests instead.
 - [ ] Use the page with a real screen reader, such as VoiceOver or NVDA: select a platform, add files,
       and listen for the results and the counts.
 - [ ] Compare the rules file with Apple's pages.
