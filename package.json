@@ -17,8 +17,10 @@
     "test:fuzz": "vitest run --config vitest.fuzz.config.ts",
     "check": "node scripts/check-rules.ts && node scripts/check-spdx.ts && node scripts/check-licenses.ts",
     "build": "vite build",
+    "check:dist": "node scripts/check-dist.ts",
     "fixtures": "node fixtures/generate.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:rules": "playwright test --config playwright.rules.config.ts"
   },
   "dependencies": {
     "preact": "11.3.0"

@@ -1,47 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { fixture, fixtureSet } from '../fixtures/manifest.ts';
+import {
+  addFiles,
+  choose,
+  crashWorker,
+  done,
+  fileRow,
+  holdWorker,
+  inMemory,
+  open,
+  recordErrors,
+  runFullFlow,
+  save,
+  select,
+  summary,
+  test,
+  wholeSet,
+} from './helpers.ts';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 
-async function open(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-ready');
-}
-
-/** Keeps the worker from ever answering about a file, so that the page stays at "checking". */
-async function holdWorker(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const { postMessage } = Worker.prototype;
-    Worker.prototype.postMessage = function (this: Worker, message: { type: string }) {
-      if (message.type !== 'probe') postMessage.call(this, message);
-    } as typeof postMessage;
-  });
-}
-
-async function select(page: Page, ...platforms: string[]): Promise<void> {
-  for (const name of platforms) await page.getByRole('checkbox', { name, exact: true }).check();
-}
-
-const addFiles = (page: Page, ...names: string[]) =>
-  page
-    .locator('input[type=file]')
-    .first()
-    .setInputFiles(names.map((name) => fixture(name).path));
-const addFolder = (page: Page, set: string) =>
-  page.locator('input[type=file]').nth(1).setInputFiles(fixtureSet(set));
-
-const summary = (page: Page) => page.getByRole('region', { name: 'Summary' });
 const status = (page: Page) => page.getByRole('status');
-
-async function save(page: Page, format: 'JSON' | 'Markdown'): Promise<{ name: string; text: string }> {
-  const waiting = page.waitForEvent('download');
-  await page.getByRole('button', { name: `Download ${format} report` }).click();
-  const download = await waiting;
-  return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') };
-}
+const addFixtures = (page: Page, ...names: string[]) =>
+  addFiles(page, names.map((name) => fixture(name).path));
 
 const violations = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map(({ id, nodes }) => ({
@@ -51,30 +35,26 @@ const violations = async (page: Page) =>
 
 test('says that no problems were found, and still lists the rest', async ({ page }) => {
   await open(page);
-  await select(page, 'iPhone', 'iPad', 'Mac', 'Apple TV', 'Apple Vision Pro', 'Apple Watch');
-  await addFolder(page, 'valid-all');
+  await select(page, 'iPhone');
+  await addFixtures(page, 'jpeg-named-png');
+  await done(page, 1);
   await expect(summary(page)).toContainText('No problems found by these checks');
   await expect(summary(page)).toContainText('These checks cover only screenshots.');
   await expect(status(page)).toContainText('No problems found by these checks. 0 errors');
+  await expect(fileRow(page, 'jpeg-named.png')).toContainText('Warning');
+  await expect(wholeSet(page)).toContainText('Warning');
+  await expect(wholeSet(page)).toContainText('Info');
 
-  await addFiles(page, 'jpeg-named-png');
-  await expect(summary(page)).toContainText('1 warning');
-  await expect(summary(page)).toContainText('No problems found by these checks');
-  await expect(page.locator('.file').filter({ hasText: 'jpeg-named.png' })).toContainText('Warning');
-
-  await addFiles(page, 'png-wrong-size');
+  await addFixtures(page, 'png-wrong-size');
   await expect(summary(page)).toContainText('1 error');
   await expect(summary(page)).not.toContainText('No problems found');
 });
 
 test('exports both reports without breaking the policy', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = recordErrors(page);
   await open(page);
   await select(page, 'iPad', 'iPhone');
-  await addFiles(page, 'png-wrong-size', 'jpeg-named-png');
+  await addFixtures(page, 'png-wrong-size', 'jpeg-named-png');
   await expect(summary(page)).toContainText('Checked 2 files.');
 
   const json = await save(page, 'JSON');
@@ -103,15 +83,21 @@ test('exports both reports without breaking the policy', async ({ page }) => {
   expect(markdown.text).toContain('- **Error:** The screenshot is 1319×2868 pixels');
   expect(markdown.text).toContain('`wrong-size.png`');
   expect(markdown.text).toContain('Not an Apple rule');
+  expect(markdown.text).toContain('- Platforms: iPhone, iPad\n');
+  expect(markdown.text).toContain('Rules last checked on December 31, 2026');
+  // Both reports have everything that the page counts.
+  expect(report.findings.length).toBeGreaterThan(3);
+  for (const { ruleId } of report.findings) expect(markdown.text).toContain(`Rule: \`${ruleId}\``);
+  const total = (await summary(page).locator('.counts li').allTextContents())
+    .map((text) => Number.parseInt(text, 10))
+    .reduce((sum, count) => sum + count, 0);
+  expect(report.findings).toHaveLength(total);
   expect(errors).toEqual([]);
 });
 
 test('stores nothing', async ({ page, context }) => {
   await open(page);
-  await select(page, 'iPhone');
-  await addFiles(page, 'png-wrong-size');
-  await expect(summary(page)).toContainText('Checked 1 file.');
-  await save(page, 'JSON');
+  await runFullFlow(page, fixtureSet('watch-two-sizes'), fixture('png-3840x2160').path);
   expect(await context.cookies()).toEqual([]);
   const stored = await page.evaluate(async () => [
     localStorage.length,
@@ -141,15 +127,14 @@ test('shows when the rules were checked, and when they may be out of date', asyn
 test('starts with clean files closed when there are many', async ({ page }) => {
   await open(page);
   await select(page, 'iPhone');
-  await addFolder(page, 'hundred');
+  await choose(page, 'Choose a folder', fixtureSet('hundred'));
   await expect(summary(page)).toContainText('Checked 100 files.');
   // The second is for a display group that no other locale has.
-  await addFiles(page, 'png-wrong-size', 'jpeg-named-png');
+  await addFixtures(page, 'png-wrong-size', 'jpeg-named-png');
   await expect(page.getByText('wrong-size.png', { exact: true })).toBeVisible();
-  const wholeSet = page.getByRole('region', { name: 'Whole set' });
-  const note = wholeSet.getByText('The ja locale has no screenshot');
+  const note = wholeSet(page).getByText('The ja locale has no screenshot');
   await expect(note).toBeHidden();
-  await wholeSet.getByText('info findings').click();
+  await wholeSet(page).getByText('info findings').click();
   await expect(note).toBeVisible();
 
   const german = page.getByRole('region', { name: 'Locale: de-DE' });
@@ -178,7 +163,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await violations(page)).toEqual([]);
 
       await select(page, 'iPhone', 'iPad', 'Apple TV', 'Apple Vision Pro');
-      await addFiles(page, 'png-wrong-size', 'jpeg-named-png', 'ds-store', 'png-3840x2160');
+      await addFixtures(page, 'png-wrong-size', 'jpeg-named-png', 'ds-store', 'png-3840x2160');
       await expect(summary(page)).toContainText('Checked 4 files.');
       await page.getByLabel('Locale of wrong-size.png').selectOption('Another locale…');
       await page.getByRole('button', { name: 'Set locale' }).click();
@@ -188,23 +173,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('while checking and after it stopped', async ({ page }) => {
       await holdWorker(page);
-      await page.clock.install();
       await open(page);
       await select(page, 'iPhone');
-      await addFiles(page, 'png-wrong-size', 'jpeg-named-png');
+      await addFixtures(page, 'png-wrong-size', 'jpeg-named-png');
       await expect(page.getByRole('progressbar')).toBeVisible();
       await expect(status(page)).toHaveText('Checking 2 files.');
       expect(await violations(page)).toEqual([]);
 
-      await page.evaluate(() => {
-        // The worker answers the ping, so make it look as if it crashed.
-        const { postMessage } = Worker.prototype;
-        Worker.prototype.postMessage = function (this: Worker, message) {
-          if ((message as { type: string }).type === 'ping') this.dispatchEvent(new Event('error'));
-          else postMessage.call(this, message);
-        } as typeof postMessage;
-      });
-      await page.clock.runFor(16_000);
+      await crashWorker(page);
       await expect(status(page)).toHaveText('Checking stopped. 2 files not checked.');
       expect(await violations(page)).toEqual([]);
     });
@@ -248,7 +224,7 @@ test('works with the keyboard alone', async ({ page }) => {
 test('announces a choice even if the counts stay the same', async ({ page }) => {
   await open(page);
   await select(page, 'Apple TV', 'Apple Vision Pro');
-  await addFiles(page, 'png-3840x2160');
+  await addFixtures(page, 'png-3840x2160');
   const group = page.getByLabel('Display group of tv-or-vision.png');
   await group.selectOption('Apple TV');
   await expect(status(page)).toContainText('1 error');
@@ -261,35 +237,50 @@ test('announces a choice even if the counts stay the same', async ({ page }) => 
 test('fits narrow windows and large text', async ({ page }) => {
   await open(page);
   await select(page, 'iPhone', 'iPad', 'Apple TV', 'Apple Vision Pro');
-  await addFiles(page, 'png-wrong-size', 'jpeg-named-png', 'png-3840x2160');
+  await addFixtures(page, 'png-wrong-size', 'jpeg-named-png', 'png-3840x2160');
   const long = `${'a_very_long_file_name'.repeat(10)}.png`;
   const buffer = readFileSync(fixture('png-wrong-size').path);
-  await page.locator('input[type=file]').first().setInputFiles({ name: long, mimeType: 'image/png', buffer });
+  await addFiles(page, [inMemory(long, buffer)]);
   await expect(summary(page)).toContainText('Checked 4 files.');
   await page.getByLabel('Locale of wrong-size.png').selectOption('Another locale…');
 
-  for (const [width, fontSize] of [[360, 100], [320, 100], [640, 200], [320, 200]] as const) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.evaluate((size) => {
-      document.documentElement.style.fontSize = `${size}%`;
-    }, fontSize);
-    const wide = await page.evaluate(() => {
-      const limit = document.documentElement.clientWidth;
-      return [...document.querySelectorAll('body *:not(.visually-hidden, .visually-hidden *)')]
-        .filter((element) => element.getBoundingClientRect().right > limit + 0.5)
-        .map((element) => `${element.tagName} ${element.className}`);
-    });
-    expect(wide, `${width} px at ${fontSize}%`).toEqual([]);
+  // Fonts differ between systems. This makes any of them wider than the widest one in use.
+  const setLetterSpacing = (value: string) =>
+    page.evaluate((spacing) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(`* { letter-spacing: ${spacing} !important; }`);
+      document.adoptedStyleSheets = [sheet];
+    }, value);
+
+  for (const spacing of ['normal', '0.15em']) {
+    await setLetterSpacing(spacing);
+    for (const [width, fontSize] of [[360, 100], [320, 100], [640, 200], [320, 200]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = `${size}%`;
+      }, fontSize);
+      const wide = await page.evaluate(() => {
+        const limit = document.documentElement.clientWidth;
+        const outside = [...document.querySelectorAll('body *:not(.visually-hidden, .visually-hidden *)')]
+          .filter((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return left < -0.5 || right > limit + 0.5;
+          })
+          .map((element) => `${element.tagName} ${element.className}`);
+        return document.documentElement.scrollWidth > limit ? [...outside, 'The page scrolls sideways.'] : outside;
+      });
+      expect(wide, `${width} px at ${fontSize}%, letter spacing ${spacing}`).toEqual([]);
+    }
   }
 });
 
 test('keeps the focus when a worse file is sorted before the one in use', async ({ page }) => {
   await open(page);
   await select(page, 'iPhone');
-  await addFiles(page, 'jpeg-named-png');
+  await addFixtures(page, 'jpeg-named-png');
   const control = page.getByLabel('Locale of jpeg-named.png');
   await control.focus();
-  await addFiles(page, 'png-opaque-alpha');
+  await addFixtures(page, 'png-opaque-alpha');
   await expect(page.locator('.file').first()).toContainText('opaque-alpha.png');
   await expect(control).toBeFocused();
 });

@@ -8,9 +8,11 @@ export default defineConfig({
   testDir: 'e2e',
   globalSetup: './fixtures/setup.ts',
   forbidOnly: Boolean(process.env.CI),
+  reporter: 'list', // with the time that each test took
   use: { baseURL: url },
   projects: [
-    { name: 'chromium', use: devices['Desktop Chrome'] },
+    // `*.chromium.ts` is for what only that browser can show.
+    { name: 'chromium', use: devices['Desktop Chrome'], testMatch: ['**/*.spec.ts', '**/*.chromium.ts'] },
     { name: 'firefox', use: devices['Desktop Firefox'] },
     { name: 'webkit', use: devices['Desktop Safari'] },
   ],

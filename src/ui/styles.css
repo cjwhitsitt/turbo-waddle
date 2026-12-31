@@ -55,6 +55,8 @@ body {
   background: var(--page);
   color: var(--text);
   font: 1rem/1.5 system-ui, sans-serif;
+  /* With large text in a narrow window, even one word can be wider than a line. */
+  overflow-wrap: anywhere;
 }
 
 h1,
@@ -62,7 +64,8 @@ h2,
 h3,
 h4,
 p,
-ul {
+ul,
+fieldset {
   margin: 0;
 }
 
@@ -140,11 +143,10 @@ summary {
   display: inline-block;
 }
 
-.page,
-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+/* Stacks are plain blocks with a margin between them. A grid column would grow with its longest word. */
+.page > * + *,
+main > * + * {
+  margin-top: var(--space-4);
 }
 
 .page {
@@ -155,7 +157,6 @@ main {
 
 .panel {
   min-width: 0;
-  margin: 0;
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -166,10 +167,6 @@ main {
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: normal;
-}
-
-.path {
-  overflow-wrap: anywhere;
 }
 
 .visually-hidden {
@@ -206,6 +203,7 @@ main {
 }
 
 .platform input {
+  flex: none;
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
@@ -215,12 +213,15 @@ main {
 /* Drop zone */
 
 .drop-zone {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
   padding: var(--space-4) var(--space-3);
   border: 2px dashed var(--control-line);
   text-align: center;
+}
+
+.drop-zone > * + *,
+.summary > * + *,
+.notice > * + * {
+  margin-top: var(--space-2);
 }
 
 .drop-zone.is-over {
@@ -241,13 +242,8 @@ main {
 
 /* Summary */
 
-.summary {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-}
-
 .summary progress {
+  display: block;
   width: 100%;
   accent-color: var(--accent);
 }
@@ -270,29 +266,21 @@ main {
 }
 
 .notice {
-  display: grid;
-  gap: var(--space-2);
-  width: 100%;
   padding: var(--space-3);
   border-left: 4px solid var(--warning);
   background: var(--warning-soft);
-  overflow-wrap: anywhere;
 }
 
 /* Results */
 
-.results,
-.group,
-.files,
-.findings,
-.results > .panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+.results > * + *,
+.results > .panel > * + * {
+  margin-top: var(--space-3);
 }
 
-.group {
-  gap: var(--space-2);
+.group > * + *,
+.findings > * + * {
+  margin-top: var(--space-2);
 }
 
 .locale-heading {
@@ -304,10 +292,6 @@ main {
 
 details[open] > .findings {
   margin-top: var(--space-2);
-}
-
-.files {
-  gap: 0;
 }
 
 .file {
@@ -330,18 +314,14 @@ details[open] > .findings {
   min-width: 0;
 }
 
-.findings {
-  gap: var(--space-2);
-}
-
 .finding {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-left: 4px solid var(--severity);
   background: var(--severity-soft);
-  overflow-wrap: anywhere;
+}
+
+.finding > * + * {
+  margin-top: var(--space-1);
 }
 
 .error {
