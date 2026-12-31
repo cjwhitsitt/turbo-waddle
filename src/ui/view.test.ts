@@ -142,6 +142,17 @@ it('groups by locale, with the default first, then by group in rules order', () 
   ]);
 });
 
+it('puts the files with the worst findings first in each group', () => {
+  const ignored: ProbeResult = { ok: false, reason: 'unsupported', detail: 'Unknown.' };
+  const result = view([
+    entry('a', ignored, { path: 'a.txt' }),
+    entry('b', image(1, 1)),
+    entry('c', image(10, 20)),
+    entry('d', image(10, 20, true)),
+  ]);
+  expect(outline(result)).toEqual(['default / small: d c', 'default / undefined: b a']);
+});
+
 it('uses the chosen locale instead of the folder', () => {
   const chosen = entry('a', image(10, 20), { folderLocale: 'ja', localeOverride: 'default' });
   expect(outline(view([chosen]))).toEqual(['default / small: a']);

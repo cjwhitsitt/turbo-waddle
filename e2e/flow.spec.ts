@@ -182,6 +182,7 @@ test('a dropped folder gives the same paths and is read to its end', async ({ pa
   await dropFolder(page, fixtureSet('one-folder-120'));
   await done(page, 120);
   await expect(locale(page, 'default').locator('.file')).toHaveCount(120);
+  await page.getByText('120 files without findings').click();
   await expect(fileRow(page, 'one-folder-120/120.png')).toBeVisible();
   await expect(wholeSet(page)).toContainText('120 screenshots');
 });

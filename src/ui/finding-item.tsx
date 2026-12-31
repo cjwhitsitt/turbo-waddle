@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Finding, Severity } from '../contracts/index.ts';
+import type { Finding } from '../contracts/index.ts';
+import { FilePath } from './file-path.tsx';
+import { SeverityIcon } from './severity.tsx';
 import type { FileEntry } from './state.ts';
-import { formatCount } from './text.ts';
-
-const SEVERITY_LABELS: Record<Severity, string> = { error: 'Error', warning: 'Warning', info: 'Info' };
+import { formatCount, SEVERITY_LABELS } from './text.ts';
 
 interface Props {
   finding: Finding;
@@ -16,7 +16,10 @@ export function FindingItem({ finding, about }: Props) {
   return (
     <li class={`finding ${severity}`}>
       <p>
-        <strong class="severity">{SEVERITY_LABELS[severity]}</strong> {message}
+        <strong class="severity">
+          <SeverityIcon severity={severity} /> {SEVERITY_LABELS[severity]}
+        </strong>{' '}
+        {message}
       </p>
       <p>
         <strong>Fix:</strong> {fix}
@@ -29,7 +32,7 @@ export function FindingItem({ finding, about }: Props) {
           <ul class="paths">
             {about.map(({ id, path }) => (
               <li key={id}>
-                <bdi class="path">{path}</bdi>
+                <FilePath path={path} />
               </li>
             ))}
           </ul>
@@ -40,7 +43,7 @@ export function FindingItem({ finding, about }: Props) {
           'Not an Apple rule'
         ) : (
           // In a new tab, because leaving this page clears the results.
-          <a href={sourceUrl} target="_blank" rel="noreferrer">
+          <a class="source" href={sourceUrl} target="_blank" rel="noreferrer">
             Apple’s specification (opens in a new tab)
           </a>
         )}

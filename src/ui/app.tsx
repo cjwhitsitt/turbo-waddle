@@ -2,13 +2,17 @@
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import { appStoreRules as rules } from '../rules-data/index.ts';
 import { type Checker, startChecker } from '../worker/client.ts';
+import { announcement } from './announcement.ts';
+import { download } from './download.ts';
 import { DropZone } from './drop-zone.tsx';
 import type { Intake } from './intake.ts';
 import { localeFromPath } from './locale.ts';
 import { PlatformPicker } from './platform-picker.tsx';
+import { buildReport, toJson, toMarkdown } from './report.ts';
 import { Results } from './results.tsx';
 import { type Action, type FileEntry, INITIAL_STATE, reduce, replacedIds } from './state.ts';
 import { Summary } from './summary.tsx';
+import { formatLongDate } from './text.ts';
 import { buildView, formatDate } from './view.ts';
 
 /** Results can arrive faster than the page can be drawn, so it is drawn once for all of these. */
@@ -39,6 +43,9 @@ export function App() {
   /** The ID of a control that may move to another section, where it would lose the focus. */
   const refocus = useRef<string | null>(null);
 
+  /** Counts changes of a platform, group or locale. */
+  const choices = useRef(0);
+
   // Before the first paint, so that the worker loads with the page.
   useLayoutEffect(() => {
     let collected: Action[] = [];
@@ -65,7 +72,11 @@ export function App() {
 
   useLayoutEffect(() => {
     if (refocus.current === null) return;
-    document.getElementById(refocus.current)?.focus();
+    const control = document.getElementById(refocus.current);
+    // It can't have the focus in a list that is closed.
+    const list = control?.closest('details');
+    if (list) list.open = true;
+    control?.focus();
     refocus.current = null;
   });
 
@@ -97,6 +108,19 @@ export function App() {
     checker.current?.add(added.map(({ entry, file }) => ({ id: entry.id, file })));
   }
 
+  /** For what the user chooses. It is announced even if the counts stay the same. */
+  function change(action: Action, controlId: string | null = null): void {
+    refocus.current = controlId;
+    choices.current += 1;
+    dispatch(action);
+  }
+
+  function exportReport(format: 'json' | 'markdown'): void {
+    const report = buildReport(state, view, rules);
+    if (format === 'json') download('media-validator-report.json', 'application/json', toJson(report));
+    else download('media-validator-report.md', 'text/markdown', toMarkdown(report));
+  }
+
   function clear(): void {
     clears.current += 1;
     checker.current?.clear();
@@ -107,33 +131,45 @@ export function App() {
   }
 
   return (
-    <main class="page">
+    <div class="page">
       <header>
         <h1>Media Validator</h1>
         <p>
           Checks App Store screenshots before you upload them. Your files stay on this device. App
           previews (videos) are not checked yet.
         </p>
+        <p class="muted">
+          Rules last checked on <time dateTime={rules.retrieved}>{formatLongDate(rules.retrieved)}</time>
+        </p>
       </header>
-      <PlatformPicker
-        platforms={rules.platforms}
-        selected={state.platforms}
-        onChange={(platforms) => dispatch({ type: 'platforms', platforms })}
-      />
-      <DropZone chooseFiles={chooseFiles} notice={notice} onAdd={add} />
-      <Summary state={state} view={view} onClear={clear} />
-      <Results
-        entries={state.entries}
-        view={view}
-        onLocale={(id, locale, controlId) => {
-          refocus.current = controlId;
-          dispatch({ type: 'locale', id, locale });
-        }}
-        onGroup={(id, groupId, controlId) => {
-          refocus.current = controlId;
-          dispatch({ type: 'group', id, groupId });
-        }}
-      />
-    </main>
+      <main>
+        {view.rulesStale && (
+          <p key="stale" class="notice">
+            These rules may be out of date. They were last compared with Apple’s pages more than{' '}
+            {rules.staleAfterDays} days ago.
+          </p>
+        )}
+        <PlatformPicker
+          platforms={rules.platforms}
+          selected={state.platforms}
+          onChange={(platforms) => change({ type: 'platforms', platforms })}
+        />
+        <DropZone chooseFiles={chooseFiles} notice={notice} onAdd={add} />
+        <Summary state={state} view={view} onExport={exportReport} onClear={clear} />
+        <Results
+          entries={state.entries}
+          view={view}
+          onLocale={(id, locale, controlId) => change({ type: 'locale', id, locale }, controlId)}
+          onGroup={(id, groupId, controlId) => change({ type: 'group', id, groupId }, controlId)}
+        />
+      </main>
+      <footer class="muted">
+        <p>Media Validator is not affiliated with Apple or endorsed by it.</p>
+      </footer>
+      {/* Screen readers announce a new paragraph even if its text is the same as before. */}
+      <div role="status" class="visually-hidden">
+        <p key={choices.current}>{notice || announcement(state, view)}</p>
+      </div>
+    </div>
   );
 }

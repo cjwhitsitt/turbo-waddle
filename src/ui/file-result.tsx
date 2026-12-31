@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from 'preact/hooks';
 import { formatSize } from '../engine/index.ts';
+import { FilePath } from './file-path.tsx';
 import { FindingItem } from './finding-item.tsx';
 import { DEFAULT_LOCALE, normalizeLocale } from './locale.ts';
 import type { FileView } from './view.ts';
@@ -23,10 +24,10 @@ export function FileResult({ file, locales, onLocale, onGroup }: FileResultProps
   return (
     <li class="file">
       <p class="file-name">
-        <bdi class="path">{entry.path}</bdi>
+        <FilePath path={entry.path} />
         <span class="muted">
           {facts && ` ${formatSize(facts.size)}`}
-          {findings.length === 0 && ' · No findings for this file'}
+          {findings.length === 0 && ' · No findings'}
         </span>
       </p>
       <div class="controls">
@@ -123,7 +124,7 @@ function LocaleControl({ file, locales, onLocale }: Pick<FileResultProps, 'file'
           />
           <button type="submit">Set locale</button>
           {problem && (
-            <p id={`${controlId}-problem`} class="problem">
+            <p id={`${controlId}-problem`} class="problem" role="alert">
               {problem}
             </p>
           )}

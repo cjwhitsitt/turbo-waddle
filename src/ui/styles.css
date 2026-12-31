@@ -2,7 +2,7 @@
 
 /* Every color and space comes from here, so that a theme only has to change this block. */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --page: #f5f6f8;
   --panel: #ffffff;
   --text: #1c1f24;
@@ -23,6 +23,25 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --radius: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14171c;
+    --panel: #1d2127;
+    --text: #e8eaee;
+    --muted: #a9b1bd;
+    --line: #3a414c;
+    --control-line: #8a94a3;
+    --accent: #8ab8ff;
+    --accent-soft: #1f3049;
+    --error: #ff9a9a;
+    --error-soft: #3a1d20;
+    --warning: #f2c063;
+    --warning-soft: #35290f;
+    --info: #a8c7ea;
+    --info-soft: #1e2b3a;
+  }
 }
 
 *,
@@ -104,10 +123,31 @@ button:hover {
   outline-offset: 2px;
 }
 
-.page {
+/* Tall enough to hit: at least 24 pixels. */
+summary,
+.source {
+  min-height: 1.75rem;
+  padding-block: var(--space-1);
+}
+
+summary {
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.source {
+  display: inline-block;
+}
+
+.page,
+main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+}
+
+.page {
   max-width: 60rem;
   margin: 0 auto;
   padding: var(--space-4) var(--space-3);
@@ -184,6 +224,7 @@ button:hover {
 }
 
 .drop-zone.is-over {
+  border-style: solid;
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -191,8 +232,11 @@ button:hover {
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-2);
+}
+
+.drop-zone .actions {
+  justify-content: center;
 }
 
 /* Summary */
@@ -206,6 +250,16 @@ button:hover {
 .summary progress {
   width: 100%;
   accent-color: var(--accent);
+}
+
+.verdict {
+  font-size: 1.125rem;
+  font-weight: bold;
+}
+
+.missing {
+  padding-left: var(--space-4);
+  list-style: disc;
 }
 
 .counts {
@@ -222,6 +276,7 @@ button:hover {
   padding: var(--space-3);
   border-left: 4px solid var(--warning);
   background: var(--warning-soft);
+  overflow-wrap: anywhere;
 }
 
 /* Results */
@@ -238,6 +293,17 @@ button:hover {
 
 .group {
   gap: var(--space-2);
+}
+
+.locale-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
+
+details[open] > .findings {
+  margin-top: var(--space-2);
 }
 
 .files {
@@ -278,24 +344,34 @@ button:hover {
   overflow-wrap: anywhere;
 }
 
-.finding.error {
+.error {
   --severity: var(--error);
   --severity-soft: var(--error-soft);
 }
 
-.finding.warning {
+.warning {
   --severity: var(--warning);
   --severity-soft: var(--warning-soft);
 }
 
-.finding.info {
+.info {
   --severity: var(--info);
   --severity-soft: var(--info-soft);
 }
 
 .severity {
-  margin-right: var(--space-1);
   color: var(--severity);
+}
+
+.severity-icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .paths {

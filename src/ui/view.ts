@@ -15,7 +15,7 @@ export interface FileView {
 
 export interface View {
   phase: 'needs-input' | 'checking' | 'done' | 'stopped';
-  /** Only files that were checked. */
+  /** Only files that were checked. In each group, those with the worst findings come first. */
   locales: { locale: string; groups: { group: DisplayGroup | null; files: FileView[] }[] }[];
   /** Worst first. Filled only when the phase is 'done', because one more file can change them all. */
   setFindings: Finding[];
@@ -34,6 +34,17 @@ const MS_PER_DAY = 86_400_000;
 export function formatDate(date: Date): string {
   const pad = (value: number, length: number) => String(value).padStart(length, '0');
   return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1, 2)}-${pad(date.getDate(), 2)}`;
+}
+
+/** Sorts the worst first. */
+export function compareSeverity(a: { severity: Severity }, b: { severity: Severity }): number {
+  return SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity);
+}
+
+export function countFindings(findings: { severity: Severity }[]): Record<Severity, number> {
+  const counts: Record<Severity, number> = { error: 0, warning: 0, info: 0 };
+  for (const { severity } of findings) counts[severity] += 1;
+  return counts;
 }
 
 /** Everything that the page shows, worked out from the state alone. */
@@ -69,21 +80,16 @@ export function buildView(state: AppState, rules: RulesData, today: string): Vie
       for (const id of finding.itemIds) byId.get(id)?.findings.push(finding);
     }
     if (phase === 'done') {
-      const rank = ({ severity }: Finding) => SEVERITY_ORDER.indexOf(severity);
-      setFindings = findings.filter(isSetFinding).sort((a, b) => rank(a) - rank(b));
+      setFindings = findings.filter(isSetFinding).sort(compareSeverity);
     }
   }
 
-  const counts: Record<Severity, number> = { error: 0, warning: 0, info: 0 };
-  for (const { severity } of [...files.flatMap((file) => file.findings), ...setFindings]) {
-    counts[severity] += 1;
-  }
   const notChecked = entries.filter(({ probe }) => !probe).map(({ path }) => path);
   return {
     phase,
     locales: groupFiles(files, rules),
     setFindings,
-    counts,
+    counts: countFindings([...files.flatMap((file) => file.findings), ...setFindings]),
     checked: entries.length - notChecked.length,
     total: entries.length,
     notChecked,
@@ -99,13 +105,17 @@ function phaseOf({ platforms, entries, checker }: AppState): View['phase'] {
   return entries.every(({ probe }) => probe) ? 'done' : 'checking';
 }
 
+/** The place of a file by its worst finding. A file without findings comes last. */
+const rankOf = ({ findings }: FileView): number =>
+  Math.min(SEVERITY_ORDER.length, ...findings.map(({ severity }) => SEVERITY_ORDER.indexOf(severity)));
+
 /** The default locale first and the others by name. Groups in rules order, then files with none. */
 function groupFiles(files: FileView[], rules: RulesData): View['locales'] {
   const names = [...new Set(files.map(({ locale }) => locale))].sort(
     (a, b) => Number(b === DEFAULT_LOCALE) - Number(a === DEFAULT_LOCALE) || (a < b ? -1 : 1),
   );
   return names.map((locale) => {
-    const inLocale = files.filter((file) => file.locale === locale);
+    const inLocale = files.filter((file) => file.locale === locale).sort((a, b) => rankOf(a) - rankOf(b));
     const groups = [...rules.groups, null]
       .map((group) => ({ group, files: inLocale.filter((file) => file.group === group) }))
       .filter((section) => section.files.length > 0);

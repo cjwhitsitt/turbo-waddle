@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-import { formatCount } from './text.ts';
+import { missingInput } from './announcement.ts';
+import { FilePath } from './file-path.tsx';
+import { Counts } from './severity.tsx';
 import type { AppState } from './state.ts';
+import { formatCount, NO_PROBLEMS, SCOPE } from './text.ts';
 import type { View } from './view.ts';
 
 interface Props {
   state: AppState;
   view: View;
+  onExport(format: 'json' | 'markdown'): void;
   onClear(): void;
 }
 
-export function Summary({ state, view, onClear }: Props) {
+export function Summary({ state, view, onExport, onClear }: Props) {
   const current = state.entries.find(({ id }) => id === state.currentId);
   return (
     <section class="panel summary" aria-labelledby="summary-heading">
@@ -19,8 +23,9 @@ export function Summary({ state, view, onClear }: Props) {
         <>
           {view.total > 0 && <p>{formatCount(view.total, 'file')} added.</p>}
           <ul class="missing">
-            {state.platforms.length === 0 && <li>Select at least one platform.</li>}
-            {view.total === 0 && <li>Add screenshots.</li>}
+            {missingInput(state).map((text) => (
+              <li key={text}>{text}</li>
+            ))}
           </ul>
         </>
       )}
@@ -34,18 +39,29 @@ export function Summary({ state, view, onClear }: Props) {
           <progress id="progress" max={view.total} value={view.checked} />
         </>
       )}
-      {view.phase === 'done' && <p>Checked {formatCount(view.total, 'file')}.</p>}
-      {view.phase !== 'needs-input' && (
-        <ul class="counts">
-          <li>{formatCount(view.counts.error, 'error')}</li>
-          <li>{formatCount(view.counts.warning, 'warning')}</li>
-          <li>{view.counts.info} info</li>
-        </ul>
+      {view.phase === 'done' && view.counts.error === 0 && <p class="verdict">{NO_PROBLEMS}</p>}
+      {view.phase !== 'needs-input' && <Counts counts={view.counts} />}
+      {view.phase === 'done' && (
+        <p class="muted">
+          Checked {formatCount(view.total, 'file')}. {SCOPE}
+        </p>
       )}
       {view.total > 0 && (
-        <button type="button" onClick={onClear}>
-          Clear all
-        </button>
+        <div class="actions">
+          {(view.phase === 'done' || view.phase === 'stopped') && (
+            <>
+              <button type="button" onClick={() => onExport('markdown')}>
+                Download Markdown report
+              </button>
+              <button type="button" onClick={() => onExport('json')}>
+                Download JSON report
+              </button>
+            </>
+          )}
+          <button type="button" onClick={onClear}>
+            Clear all
+          </button>
+        </div>
       )}
     </section>
   );
@@ -60,7 +76,7 @@ function Stopped({ current, notChecked }: { current: string | undefined; notChec
           'The part of this page that reads files stopped working. Reload the page to check files again.'
         ) : (
           <>
-            This page could not finish reading <bdi class="path">{current}</bdi>. Reload the page, then add
+            This page could not finish reading <FilePath path={current} />. Reload the page, then add
             your files again without this one.
           </>
         )}
@@ -71,7 +87,7 @@ function Stopped({ current, notChecked }: { current: string | undefined; notChec
           <ul class="paths">
             {notChecked.map((path) => (
               <li key={path}>
-                <bdi class="path">{path}</bdi>
+                <FilePath path={path} />
               </li>
             ))}
           </ul>
