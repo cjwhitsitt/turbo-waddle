@@ -16,6 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "check": "node scripts/check-rules.ts && node scripts/check-spdx.ts && node scripts/check-licenses.ts",
     "build": "vite build",
+    "fixtures": "node fixtures/generate.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
