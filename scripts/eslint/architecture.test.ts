@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fileURLToPath } from 'node:url';
-import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
+import * as lint from './lint.ts';
 
-// Runs the project's own configuration, so this also proves that the rule is switched on.
-const eslint = new ESLint({ cwd: fileURLToPath(new URL('../../', import.meta.url)) });
-
-async function problems(file: string, code: string): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath: file });
-  const messages = result?.messages ?? [];
-  expect(messages.filter((message) => message.fatal)).toEqual([]);
-  return messages
-    .filter((message) => message.ruleId === 'local/architecture')
-    .map((message) => message.message);
+function problems(file: string, code: string): Promise<string[]> {
+  return lint.problems('local/architecture', file, code);
 }
 
 describe('denied imports', () => {
@@ -79,10 +70,8 @@ describe('markup that is not allowed in the interface', () => {
   it.each(['style="color: red"', "style={{ color: 'red' }}", "dangerouslySetInnerHTML={{ __html: '' }}"])(
     'rejects %s',
     async (attribute) => {
-      const [result] = await eslint.lintText(`export const a = <p ${attribute} />;`, {
-        filePath: 'src/ui/a.tsx',
-      });
-      expect(result?.messages.map((message) => message.ruleId)).toEqual(['no-restricted-syntax']);
+      const code = `export const a = <p ${attribute} />;`;
+      expect(await lint.problems('no-restricted-syntax', 'src/ui/a.tsx', code)).toHaveLength(1);
     },
   );
 });

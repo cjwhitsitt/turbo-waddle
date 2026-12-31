@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineConfig, type Plugin } from 'vite';
+import { assertRules } from './scripts/assert-rules.ts';
 
 const CONTENT_SECURITY_POLICY =
   "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'";
@@ -23,9 +24,14 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** Stops a build whose rules file has a mistake, so that it can't be published. */
+function rulesCheck(): Plugin {
+  return { name: 'rules-check', apply: 'build', buildStart: () => assertRules() };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [contentSecurityPolicy()],
+  plugins: [rulesCheck(), contentSecurityPolicy()],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: {
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4'],

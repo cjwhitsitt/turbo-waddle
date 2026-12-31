@@ -1,0 +1,563 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`matches the reviewed snapshot 1`] = `
+{
+  "groups": [
+    {
+      "fallbackGroupId": "iphone-faceid-large",
+      "id": "iphone-di-medium",
+      "label": "iPhone with Dynamic Island (medium display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "886x1920",
+        "1920x886",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1179x2556",
+        "2556x1179",
+        "1206x2622",
+        "2622x1206",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-faceid-large",
+      "id": "iphone-di-large",
+      "label": "iPhone with Dynamic Island (large display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "886x1920",
+        "1920x886",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1260x2736",
+        "2736x1260",
+        "1290x2796",
+        "2796x1290",
+        "1320x2868",
+        "2868x1320",
+      ],
+    },
+    {
+      "fallbackGroupId": null,
+      "id": "iphone-duo",
+      "label": "iPhone Duo",
+      "platform": "iphone",
+      "previewSizes": [
+        "886x1920",
+        "1920x886",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1398x2034",
+        "2034x1398",
+        "2007x2853",
+        "2853x2007",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-di-large",
+      "id": "iphone-faceid-large",
+      "label": "iPhone with Face ID (large display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "886x1920",
+        "1920x886",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1284x2778",
+        "2778x1284",
+        "1242x2688",
+        "2688x1242",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-di-medium",
+      "id": "iphone-faceid-medium",
+      "label": "iPhone with Face ID (medium display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "886x1920",
+        "1920x886",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1170x2532",
+        "2532x1170",
+        "1125x2436",
+        "2436x1125",
+        "1080x2340",
+        "2340x1080",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-faceid-medium",
+      "id": "iphone-home-large",
+      "label": "iPhone with Home button (large display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "1080x1920",
+        "1920x1080",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1242x2208",
+        "2208x1242",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-home-large",
+      "id": "iphone-home-medium",
+      "label": "iPhone with Home button (medium display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "750x1334",
+        "1334x750",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "750x1334",
+        "1334x750",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-home-medium",
+      "id": "iphone-home-4",
+      "label": "iPhone with Home button (4" display)",
+      "platform": "iphone",
+      "previewSizes": [
+        "1080x1920",
+        "1920x1080",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "640x1096",
+        "640x1136",
+        "1136x600",
+        "1136x640",
+      ],
+    },
+    {
+      "fallbackGroupId": "iphone-home-4",
+      "id": "iphone-home-3-5",
+      "label": "iPhone with Home button (3.5" display)",
+      "platform": "iphone",
+      "previewSizes": [],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "640x920",
+        "640x960",
+        "960x600",
+        "960x640",
+      ],
+    },
+    {
+      "fallbackGroupId": null,
+      "id": "ipad-13",
+      "label": "iPad 13"",
+      "platform": "ipad",
+      "previewSizes": [
+        "1200x1600",
+        "1600x1200",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "2064x2752",
+        "2752x2064",
+        "2048x2732",
+        "2732x2048",
+      ],
+    },
+    {
+      "fallbackGroupId": "ipad-13",
+      "id": "ipad-12-9",
+      "label": "iPad 12.9"",
+      "platform": "ipad",
+      "previewSizes": [
+        "1200x1600",
+        "1600x1200",
+        "900x1200",
+        "1200x900",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "2048x2732",
+        "2732x2048",
+      ],
+    },
+    {
+      "fallbackGroupId": "ipad-13",
+      "id": "ipad-11",
+      "label": "iPad 11"",
+      "platform": "ipad",
+      "previewSizes": [
+        "1200x1600",
+        "1600x1200",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1488x2266",
+        "2266x1488",
+        "1512x2316",
+        "2316x1512",
+        "1668x2420",
+        "2420x1668",
+        "1668x2388",
+        "2388x1668",
+        "1640x2360",
+        "2360x1640",
+      ],
+    },
+    {
+      "fallbackGroupId": "ipad-12-9",
+      "id": "ipad-10-5",
+      "label": "iPad 10.5"",
+      "platform": "ipad",
+      "previewSizes": [
+        "1200x1600",
+        "1600x1200",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1668x2224",
+        "2224x1668",
+      ],
+    },
+    {
+      "fallbackGroupId": "ipad-10-5",
+      "id": "ipad-9-7",
+      "label": "iPad 9.7"",
+      "platform": "ipad",
+      "previewSizes": [
+        "900x1200",
+        "1200x900",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1536x2008",
+        "1536x2048",
+        "2048x1496",
+        "2048x1536",
+        "768x1004",
+        "768x1024",
+        "1024x748",
+        "1024x768",
+      ],
+    },
+    {
+      "fallbackGroupId": null,
+      "id": "mac",
+      "label": "Mac",
+      "platform": "mac",
+      "previewSizes": [
+        "1920x1080",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1280x800",
+        "1440x900",
+        "2560x1600",
+        "2880x1800",
+      ],
+    },
+    {
+      "fallbackGroupId": null,
+      "id": "appletv",
+      "label": "Apple TV",
+      "platform": "appletv",
+      "previewSizes": [
+        "1920x1080",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "1920x1080",
+        "3840x2160",
+      ],
+    },
+    {
+      "fallbackGroupId": null,
+      "id": "visionpro",
+      "label": "Apple Vision Pro",
+      "platform": "visionpro",
+      "previewSizes": [
+        "3840x2160",
+      ],
+      "sameSizeAcrossLocales": false,
+      "screenshotSizes": [
+        "3840x2160",
+      ],
+    },
+    {
+      "fallbackGroupId": null,
+      "id": "watch",
+      "label": "Apple Watch",
+      "platform": "watch",
+      "previewSizes": [],
+      "sameSizeAcrossLocales": true,
+      "screenshotSizes": [
+        "422x514",
+        "410x502",
+        "416x496",
+        "396x484",
+        "368x448",
+        "312x390",
+      ],
+    },
+  ],
+  "platforms": [
+    {
+      "id": "iphone",
+      "label": "iPhone",
+    },
+    {
+      "id": "ipad",
+      "label": "iPad",
+    },
+    {
+      "id": "mac",
+      "label": "Mac",
+    },
+    {
+      "id": "appletv",
+      "label": "Apple TV",
+    },
+    {
+      "id": "visionpro",
+      "label": "Apple Vision Pro",
+    },
+    {
+      "id": "watch",
+      "label": "Apple Watch",
+    },
+  ],
+  "previews": {
+    "audio": {
+      "aacBitrate": 256000,
+      "aacTolerance": 0.1,
+      "pcmBitDepths": [
+        16,
+        24,
+        32,
+      ],
+      "sampleRates": [
+        44100,
+        48000,
+      ],
+    },
+    "formats": {
+      "h264": {
+        "audioCodecs": [
+          "aac",
+        ],
+        "extensions": [
+          "mov",
+          "m4v",
+          "mp4",
+        ],
+      },
+      "prores422hq": {
+        "audioCodecs": [
+          "aac",
+          "pcm",
+        ],
+        "extensions": [
+          "mov",
+        ],
+      },
+    },
+    "fpsTolerance": 0.05,
+    "h264": {
+      "maxBitrate": 12000000,
+      "maxLevelIdc": 40,
+      "maxProfileIdc": 100,
+      "minBitrate": 10000000,
+    },
+    "maxBytes": 524288000,
+    "maxFps": 30,
+    "maxPerGroup": 3,
+    "maxSeconds": 30,
+    "minSeconds": 15,
+    "warnBytes": 500000000,
+  },
+  "requirements": [
+    {
+      "changesOn": null,
+      "groupIds": [
+        "iphone-di-medium",
+      ],
+      "message": "There is no screenshot for iPhone with Dynamic Island (medium display). Apple asks for at least one for every iPhone app.",
+      "platform": "iphone",
+      "ruleId": "set.iphone-required",
+      "severity": "error",
+      "softenedBy": [
+        "iphone-di-large",
+        "iphone-faceid-large",
+      ],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    {
+      "changesOn": null,
+      "groupIds": [
+        "ipad-13",
+      ],
+      "message": "There is no screenshot for iPad 13". Apple requires at least one for every app that runs on iPad.",
+      "platform": "ipad",
+      "ruleId": "set.ipad-required",
+      "severity": "error",
+      "softenedBy": [],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    {
+      "changesOn": null,
+      "groupIds": [
+        "mac",
+      ],
+      "message": "There is no Mac screenshot. Apple requires at least one for every Mac app.",
+      "platform": "mac",
+      "ruleId": "set.platform-required",
+      "severity": "error",
+      "softenedBy": [],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    {
+      "changesOn": null,
+      "groupIds": [
+        "appletv",
+      ],
+      "message": "There is no Apple TV screenshot. Apple requires at least one for every Apple TV app.",
+      "platform": "appletv",
+      "ruleId": "set.platform-required",
+      "severity": "error",
+      "softenedBy": [],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    {
+      "changesOn": null,
+      "groupIds": [
+        "visionpro",
+      ],
+      "message": "There is no Apple Vision Pro screenshot. Apple requires at least one for every Apple Vision Pro app.",
+      "platform": "visionpro",
+      "ruleId": "set.platform-required",
+      "severity": "error",
+      "softenedBy": [],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    {
+      "changesOn": null,
+      "groupIds": [
+        "watch",
+      ],
+      "message": "There is no Apple Watch screenshot. Apple requires at least one for every Apple Watch app.",
+      "platform": "watch",
+      "ruleId": "set.platform-required",
+      "severity": "error",
+      "softenedBy": [],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    {
+      "changesOn": {
+        "date": "2027-04-01",
+        "severity": "warning",
+      },
+      "groupIds": [
+        "iphone-duo",
+      ],
+      "message": "iPhone Duo screenshots are required from April 2027 for apps built with the iOS 27.1 SDK or later.",
+      "platform": "iphone",
+      "ruleId": "set.duo-upcoming",
+      "severity": "info",
+      "softenedBy": [],
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+  ],
+  "retrieved": "2026-12-31",
+  "screenshots": {
+    "allowAlpha": false,
+    "extensions": {
+      "jpeg": [
+        "jpg",
+        "jpeg",
+      ],
+      "png": [
+        "png",
+      ],
+    },
+    "maxPerGroup": 10,
+  },
+  "settings": {
+    "file.ignored": {
+      "enabled": true,
+      "severity": "info",
+      "sourceUrl": null,
+    },
+    "file.unreadable": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": null,
+    },
+    "set.locale-gap": {
+      "enabled": true,
+      "severity": "info",
+      "sourceUrl": null,
+    },
+    "set.shot-count": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    "set.watch-consistent": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    "shot.alpha": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    "shot.animated": {
+      "enabled": true,
+      "severity": "warning",
+      "sourceUrl": null,
+    },
+    "shot.cmyk": {
+      "enabled": true,
+      "severity": "warning",
+      "sourceUrl": null,
+    },
+    "shot.exif-rotation": {
+      "enabled": true,
+      "severity": "warning",
+      "sourceUrl": null,
+    },
+    "shot.extension": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    "shot.extension-mismatch": {
+      "enabled": true,
+      "severity": "warning",
+      "sourceUrl": null,
+    },
+    "shot.format": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+    "shot.size": {
+      "enabled": true,
+      "severity": "error",
+      "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    },
+  },
+  "sources": [
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications",
+    "https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications",
+  ],
+  "staleAfterDays": 90,
+}
+`;
