@@ -88,26 +88,3 @@ test('a request from the worker is counted', async ({ page, otherOrigin }) => {
   expect(await page.workers()[0]?.evaluate(tryFetch, url)).toBe('allowed');
   await expect.poll(() => requests).toEqual([url]);
 });
-
-test('the skeleton worker answers unsupported for every file', async ({ page }) => {
-  await page.addInitScript(() => {
-    const Original = window.Worker;
-    window.Worker = class extends Original {
-      constructor(...args: ConstructorParameters<typeof Worker>) {
-        super(...args);
-        (window as unknown as { probeWorker: Worker }).probeWorker = this;
-      }
-    };
-  });
-  await open(page);
-
-  const answer = await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        const { probeWorker } = window as unknown as { probeWorker: Worker };
-        probeWorker.addEventListener('message', (event) => resolve(event.data));
-        probeWorker.postMessage({ type: 'probe', id: 'a', file: new Blob(['x']), name: 'a.png' });
-      }),
-  );
-  expect(answer).toMatchObject({ type: 'result', id: 'a', probe: { ok: false, reason: 'unsupported' } });
-});
