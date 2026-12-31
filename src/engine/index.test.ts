@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type {
   DisplayGroup,
   Finding,
@@ -708,4 +708,20 @@ it('gives the same findings each time and changes no input', () => {
     expect(finding.message).toMatch(/\S/);
     expect(finding.fix).toMatch(/\S/);
   }
+});
+
+it('never reads the clock', () => {
+  const clock = () => {
+    throw new Error('The engine read the clock.');
+  };
+  const rules = withRequirements(requirement({ changesOn: { date: '2027-04-01', severity: 'warning' } }));
+  vi.stubGlobal('Date', new Proxy(Date, { apply: clock, construct: clock, get: clock }));
+  vi.stubGlobal('performance', new Proxy(performance, { get: clock }));
+  let findings: Finding[];
+  try {
+    findings = validate(EVERYTHING, ['phone', 'tv', 'band'], rules, TODAY);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(findings.length).toBeGreaterThan(0);
 });

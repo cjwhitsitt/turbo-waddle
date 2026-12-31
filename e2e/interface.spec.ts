@@ -16,6 +16,7 @@ import {
   runFullFlow,
   save,
   select,
+  severities,
   summary,
   test,
   wholeSet,
@@ -284,3 +285,27 @@ test('keeps the focus when a worse file is sorted before the one in use', async 
   await expect(page.locator('.file').first()).toContainText('opaque-alpha.png');
   await expect(control).toBeFocused();
 });
+
+// The dates in the rules are those of the user's calendar. In UTC, where CI runs, a page that
+// took the date in UTC would look right, so these browsers are far from it.
+for (const { timezoneId, instant, today } of [
+  // April 1 there, still March 31 in UTC
+  { timezoneId: 'Asia/Tokyo', instant: '2027-03-31T15:30:00Z', today: '2027-04-01' },
+  // March 31 there, already April 1 in UTC
+  { timezoneId: 'America/Los_Angeles', instant: '2027-04-01T05:00:00Z', today: '2027-03-31' },
+]) {
+  test.describe(`in ${timezoneId}`, () => {
+    test.use({ timezoneId });
+
+    test('the local date decides what applies', async ({ page }) => {
+      const isApril = today === '2027-04-01';
+      await page.clock.setFixedTime(new Date(instant));
+      await open(page);
+      await select(page, 'iPhone');
+      await addFixtures(page, 'png-wrong-size');
+      await done(page, 1);
+      await expect(page.getByText('These rules may be out of date.')).toHaveCount(isApril ? 1 : 0);
+      expect(await severities(page, 'set.duo-upcoming')).toEqual([isApril ? 'warning' : 'info']);
+    });
+  });
+}
