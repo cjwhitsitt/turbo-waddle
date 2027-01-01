@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+import { useRef } from 'preact/hooks';
 import type { Finding } from '../contracts/index.ts';
 import { DEFAULT_LOCALE } from './locale.ts';
 import { FileResult, type FileResultProps } from './file-result.tsx';
 import { FindingItem } from './finding-item.tsx';
+import { LongList } from './long-list.tsx';
 import { Counts } from './severity.tsx';
 import type { FileEntry } from './state.ts';
 import { formatCount } from './text.ts';
@@ -19,14 +21,24 @@ interface Props extends Pick<FileResultProps, 'onLocale' | 'onGroup'> {
 }
 
 export function Results({ entries, view, onLocale, onGroup }: Props) {
+  /** The ID of the file that was used last. It stays on the page when it moves down a long list. */
+  const inUse = useRef<string | null>(null);
   if (view.phase === 'needs-input') return null;
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const locales = [...new Set([DEFAULT_LOCALE, ...view.locales.map(({ locale }) => locale)])];
   const listFiles = (files: FileView[]) => (
-    <ul class="files">
-      {files.map((file) => (
-        <FileResult key={file.entry.id} file={file} locales={locales} onLocale={onLocale} onGroup={onGroup} />
-      ))}
-    </ul>
+    <LongList class="files" items={files} isInUse={({ entry }) => entry.id === inUse.current}>
+      {(file) => (
+        <FileResult
+          key={file.entry.id}
+          file={file}
+          locales={locales}
+          onUse={(id) => (inUse.current = id)}
+          onLocale={onLocale}
+          onGroup={onGroup}
+        />
+      )}
+    </LongList>
   );
   const listFindings = (findings: Finding[]) => (
     <ul class="findings">
@@ -34,7 +46,7 @@ export function Results({ entries, view, onLocale, onGroup }: Props) {
         <FindingItem
           key={index}
           finding={finding}
-          about={entries.filter(({ id }) => finding.itemIds.includes(id))}
+          about={finding.itemIds.flatMap((id) => byId.get(id) ?? [])}
         />
       ))}
     </ul>
@@ -68,8 +80,9 @@ export function Results({ entries, view, onLocale, onGroup }: Props) {
             />
           </div>
           {groups.map(({ group, files }) => {
-            const clean = view.total > MANY_FILES ? files.filter(({ findings }) => findings.length === 0) : [];
-            const shown = files.filter((file) => !clean.includes(file));
+            const isClean = ({ findings }: FileView) => view.total > MANY_FILES && findings.length === 0;
+            const clean = files.filter(isClean);
+            const shown = files.filter((file) => !isClean(file));
             return (
               <section key={group?.id ?? ''} class="group">
                 <h4>

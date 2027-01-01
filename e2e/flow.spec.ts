@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { fixture, fixtureSet } from '../fixtures/manifest.ts';
+import { appStoreRules } from '../src/rules-data/index.ts';
 import {
   addFiles,
   choose,
@@ -13,7 +15,9 @@ import {
   inMemory,
   locale,
   open,
+  recordErrors,
   release,
+  requiredMessage,
   select,
   summary,
   test,
@@ -63,15 +67,17 @@ test('shows the problems of chosen files', async ({ page }) => {
 test('a chosen folder sets the locales', async ({ page }) => {
   await open(page);
   await select(page, 'iPhone');
-  await choose(page, 'Choose a folder', fixtureSet('shots-at-limit'));
-  await done(page, 20);
-  await expect(locale(page, 'en-US').locator('.file')).toHaveCount(10);
-  await expect(locale(page, 'ja').locator('.file')).toHaveCount(10);
+  await choose(page, 'Choose a folder', fixtureSet('two-locales'));
+  await done(page, 6);
+  await expect(locale(page, 'en-US').locator('.file')).toHaveCount(3);
+  await expect(locale(page, 'ja').locator('.file')).toHaveCount(3);
+  const requirement = appStoreRules.requirements.find(({ ruleId }) => ruleId === 'set.iphone-required');
+  const group = appStoreRules.groups.find(({ id }) => requirement?.groupIds.includes(id));
   await expect(locale(page, 'ja').getByRole('heading')).toHaveText([
     'Locale: ja',
-    'iPhone with Dynamic Island (medium display) (10 files)',
+    `${group?.label} (3 files)`,
   ]);
-  await expect(page.getByText('shots-at-limit/ja/001.png', { exact: true })).toBeVisible();
+  await expect(page.getByText('two-locales/ja/001.png', { exact: true })).toBeVisible();
   await expect(wholeSet(page)).not.toContainText('the limit is');
 });
 
@@ -92,6 +98,40 @@ test('a folder with more than 100 files gives the same paths when it is dropped 
   await expect(fileRow(page, 'one-folder-120/120.png')).toBeVisible();
 });
 
+test('checks thousands of files, and shows them in parts', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('big');
+  for (const [name, count] of [['a', 1200], ['ja', 800]] as const) {
+    mkdirSync(join(folder, name), { recursive: true });
+    for (let index = 1; index <= count; index += 1) writeFileSync(join(folder, name, `${index}.txt`), 'x');
+  }
+  const errors = recordErrors(page);
+  await open(page);
+  await select(page, 'iPhone');
+  await dropFolder(page, folder);
+  await expect(summary(page)).toContainText('Checked 2000 files.', { timeout: 20_000 });
+
+  const files = locale(page, 'default').locator('.file');
+  const more = locale(page, 'default').getByRole('button', { name: /^Show/ });
+  await expect(files).toHaveCount(500);
+
+  // It moves to the end, which the list doesn't show yet, but it is still in use.
+  const control = page.getByLabel('Locale of big/ja/1.txt');
+  await control.selectOption('default');
+  await expect(files).toHaveCount(501);
+  await expect(control).toBeFocused();
+  await control.selectOption('ja');
+  await expect(files).toHaveCount(500);
+
+  await more.click();
+  await expect(files).toHaveCount(1000);
+  await expect(files.nth(500)).toBeFocused();
+  await expect(more).toHaveText('Show 200 more files');
+  await more.click();
+  await expect(files).toHaveCount(1200);
+  await expect(more).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('the browser does not open files that are dropped beside the drop zone', async ({ page }) => {
   await open(page);
   const prevented = await page.evaluate(() =>
@@ -109,21 +149,21 @@ test('each file shows its result as it finishes, and the set after the last', as
   await holdWorker(page);
   await open(page);
   await select(page, 'iPhone', 'iPad');
-  await choose(page, 'Choose a folder', fixtureSet('shots-at-limit'));
-  await expect(summary(page)).toContainText('Checked 0 of 20 files');
+  await choose(page, 'Choose a folder', fixtureSet('two-locales'));
+  await expect(summary(page)).toContainText('Checked 0 of 6 files');
 
   await release(page);
   await expect(page.locator('.file')).toHaveCount(1);
   const control = page.locator('.file select').first();
   await control.focus();
-  for (let count = 2; count < 20; count += 1) {
+  for (let count = 2; count < 6; count += 1) {
     await release(page);
     await expect(page.locator('.file')).toHaveCount(count);
     await expect(wholeSet(page)).toHaveCount(0);
   }
   await release(page);
-  await done(page, 20);
-  await expect(wholeSet(page)).toContainText('There is no screenshot for iPad');
+  await done(page, 6);
+  await expect(wholeSet(page)).toContainText(requiredMessage('ipad'));
   await expect(control).toBeFocused();
 });
 
@@ -131,15 +171,15 @@ test('says what was not checked when the worker crashes', async ({ page }) => {
   await holdWorker(page);
   await open(page);
   await select(page, 'iPhone', 'iPad');
-  await choose(page, 'Choose a folder', fixtureSet('shots-at-limit'));
+  await choose(page, 'Choose a folder', fixtureSet('two-locales'));
   await release(page);
   await expect(page.locator('.file')).toHaveCount(1);
   await crashWorker(page);
 
   await expect(summary(page)).toContainText('Checking stopped');
-  await expect(summary(page)).toContainText('could not finish reading shots-at-limit/en-US/002.png');
-  await expect(summary(page)).toContainText('19 files not checked:');
-  await expect(summary(page).getByRole('listitem').filter({ hasText: 'ja/010.png' })).toBeVisible();
+  await expect(summary(page)).toContainText('could not finish reading two-locales/en-US/002.png');
+  await expect(summary(page)).toContainText('5 files not checked:');
+  await expect(summary(page).getByRole('listitem').filter({ hasText: 'ja/003.png' })).toBeVisible();
   await expect(page.locator('.file')).toHaveCount(1);
   await expect(wholeSet(page)).toHaveCount(0);
 });

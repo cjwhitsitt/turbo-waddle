@@ -34,10 +34,13 @@ describe('the manifest', () => {
   test('the sets hold as many files as their tests need', () => {
     const count = (path: string): number => filesIn(path).length;
     const limit = appStoreRules.screenshots.maxPerGroup;
-    expect(count(fixtureSet('valid-all'))).toBe(appStoreRules.groups.length);
+    expect(count(fixtureSet('valid-all'))).toBe(
+      appStoreRules.groups.filter(({ screenshotSizes }) => screenshotSizes.length > 0).length,
+    );
     expect(count(fixtureSet('shots-over-limit'))).toBe(limit + 1);
     expect(count(join(fixtureSet('shots-at-limit'), 'en-US'))).toBe(limit);
     expect(count(join(fixtureSet('shots-at-limit'), 'ja'))).toBe(limit);
+    expect(count(fixtureSet('two-locales'))).toBe(6);
     expect(count(fixtureSet('hundred'))).toBe(100);
     expect(readdirSync(fixtureSet('one-folder-120'))).toHaveLength(120);
   });

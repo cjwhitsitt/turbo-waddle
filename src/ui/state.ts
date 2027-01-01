@@ -29,7 +29,8 @@ export type Action =
   | { type: 'platforms'; platforms: Platform[] }
   | { type: 'added'; entries: FileEntry[] }
   | { type: 'started'; id: string }
-  | { type: 'probed'; id: string; probe: ProbeResult }
+  /** All that came in since the last time, by ID, so that the entries are copied only once. */
+  | { type: 'probed'; probes: ReadonlyMap<string, ProbeResult> }
   | { type: 'locale'; id: string; locale: string | null }
   | { type: 'group'; id: string; groupId: string | null }
   | { type: 'checker'; status: 'ready' | 'stopped' }
@@ -73,8 +74,13 @@ export function reduce(state: AppState, action: Action): AppState {
       return { ...state, currentId: action.id };
     case 'probed':
       return {
-        ...update(state, action.id, { probe: action.probe }),
-        currentId: state.currentId === action.id ? null : state.currentId,
+        ...state,
+        // An unknown ID changes nothing, as in `update`.
+        entries: state.entries.map((entry) => {
+          const probe = action.probes.get(entry.id);
+          return probe ? { ...entry, probe } : entry;
+        }),
+        currentId: state.currentId !== null && action.probes.has(state.currentId) ? null : state.currentId,
       };
     case 'locale':
       return update(state, action.id, { localeOverride: action.locale });

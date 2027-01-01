@@ -12,16 +12,29 @@ const LANGUAGES = new Set(
   ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu`.split(/\s+/),
 );
 
+/**
+ * Scripts (ISO 15924) that languages of the App Store are written in. Without this list, any word
+ * with four letters would be one, as in `my-apps`.
+ */
+const SCRIPTS = new Set(
+  `arab beng cyrl deva grek gujr guru hans hant hebr jpan knda kore latn mlym orya taml telu thai`.split(' '),
+);
+
+/** Knows every region, so that no list is needed here. `is-ok` is not a locale, but `to-do` is. */
+const REGIONS = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+
 /** The usual spelling of a locale, such as `pt-BR` for `PT_br`. Null if it isn't one. */
 export function normalizeLocale(text: string): string | null {
   const match = /^([a-z]{2})(?:[-_]([a-z]{4}))?(?:[-_]([a-z]{2}|\d{3}))?$/i.exec(text.trim());
   const language = match?.[1]?.toLowerCase();
   if (!language || !LANGUAGES.has(language)) return null;
-  const script = match?.[2];
+  const script = match?.[2]?.toLowerCase();
+  const region = match?.[3]?.toUpperCase();
+  if ((script && !SCRIPTS.has(script)) || (region && !REGIONS.of(region))) return null;
   const parts = [
     language,
-    script && script.charAt(0).toUpperCase() + script.slice(1).toLowerCase(),
-    match?.[3]?.toUpperCase(),
+    script && script.charAt(0).toUpperCase() + script.slice(1),
+    region,
   ];
   return parts.filter(Boolean).join('-');
 }

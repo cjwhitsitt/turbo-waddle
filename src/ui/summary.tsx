@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { missingInput } from './announcement.ts';
 import { FilePath } from './file-path.tsx';
+import { LongList } from './long-list.tsx';
 import { Counts } from './severity.tsx';
 import type { AppState } from './state.ts';
 import { formatCount, NO_PROBLEMS, SCOPE } from './text.ts';
@@ -84,13 +85,13 @@ function Stopped({ current, notChecked }: { current: string | undefined; notChec
       {notChecked.length > 0 && (
         <>
           <p>{formatCount(notChecked.length, 'file')} not checked:</p>
-          <ul class="paths">
-            {notChecked.map((path) => (
+          <LongList class="paths" items={notChecked}>
+            {(path) => (
               <li key={path}>
                 <FilePath path={path} />
               </li>
-            ))}
-          </ul>
+            )}
+          </LongList>
         </>
       )}
     </div>

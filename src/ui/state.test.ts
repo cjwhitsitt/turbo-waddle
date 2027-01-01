@@ -40,7 +40,7 @@ describe('a path that is added again', () => {
   });
 
   it('ignores a late result for the old one', () => {
-    expect(reduce(after, { type: 'probed', id: '1', probe: PROBE })).toEqual(after);
+    expect(reduce(after, { type: 'probed', probes: new Map([['1', PROBE]]) })).toEqual(after);
   });
 });
 
@@ -57,9 +57,19 @@ it('keeps a folder that could only be read in part', () => {
 it('follows the file that is being read', () => {
   const reading = run([{ type: 'added', entries: [entry('1'), entry('2')] }, { type: 'started', id: '1' }]);
   expect(reading.currentId).toBe('1');
-  const read = reduce(reading, { type: 'probed', id: '1', probe: PROBE });
+  const read = reduce(reading, { type: 'probed', probes: new Map([['1', PROBE]]) });
   expect(read.currentId).toBeNull();
   expect(read.entries.map(({ probe }) => probe)).toEqual([PROBE, null]);
+});
+
+it('takes many results at once', () => {
+  const reading = run([
+    { type: 'added', entries: [entry('1'), entry('2'), entry('3')] },
+    { type: 'started', id: '3' },
+  ]);
+  const read = reduce(reading, { type: 'probed', probes: new Map([['1', PROBE], ['2', PROBE], ['old', PROBE]]) });
+  expect(read.entries).toEqual([entry('1', '1.png', { probe: PROBE }), entry('2', '2.png', { probe: PROBE }), entry('3')]);
+  expect(read.currentId).toBe('3');
 });
 
 it('remembers which file was being read when the checker stopped', () => {

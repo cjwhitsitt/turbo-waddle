@@ -2,7 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Size } from '../src/contracts/index.ts';
+import type { DisplayGroup, Size } from '../src/contracts/index.ts';
 import { appStoreRules } from '../src/rules-data/app-store-rules.ts';
 import { type Encoded, jpeg, png } from './encode.ts';
 import { ensureFixtures, type Expected, type Manifest, OUT } from './manifest.ts';
@@ -14,12 +14,21 @@ const SMALL: Size = { width: 60, height: 44 };
 
 const LOCALES = ['en-US', 'ja', 'de-DE', 'es-ES', 'fr-FR', 'it', 'ko', 'nl-NL', 'pt-BR', 'zh-Hans'];
 
-/** A size from the rules file, so that a change to Apple's sizes doesn't break the valid sets. */
-function acceptedSize(groupId: string, index = 0): Size {
-  const text = appStoreRules.groups.find((group) => group.id === groupId)?.screenshotSizes[index];
-  if (!text) throw new Error(`Fixtures: the rules file has no screenshot size ${index} for ${groupId}.`);
-  const [width, height] = text.split('x').map(Number);
-  return { width: width!, height: height! };
+/** Sizes from the rules file, so that a change to Apple's sizes doesn't break the valid sets. */
+function acceptedSizes(group: DisplayGroup | undefined): Size[] {
+  return (group?.screenshotSizes ?? []).map((text) => {
+    const [width, height] = text.split('x').map(Number);
+    return { width: width!, height: height! };
+  });
+}
+
+/**
+ * The first group with one of these IDs. The IDs come from the rules file too, because a group can
+ * be renamed or removed. Without any, another group will do: only tests of this one then fail.
+ */
+function firstGroup(ids: string[] = []): DisplayGroup {
+  const groups = appStoreRules.groups.filter(({ screenshotSizes }) => screenshotSizes.length > 0);
+  return groups.find(({ id }) => ids.includes(id)) ?? groups[0]!;
 }
 
 /** Writes every fixture and the manifest into an empty folder. */
@@ -97,7 +106,8 @@ export function generateFixtures(dir: string): void {
   image('png-3840x2160', 'tv-or-vision.png', png({ size: { width: 3840, height: 2160 } }));
 
   // Folders to drop. Where the content doesn't matter, every file is the same screenshot.
-  const shot = png({ size: acceptedSize('iphone-di-medium') });
+  const iphone = appStoreRules.requirements.find(({ ruleId }) => ruleId === 'set.iphone-required');
+  const shot = png({ size: acceptedSizes(firstGroup(iphone?.groupIds))[0]! });
   const copies = (count: number, folder = ''): [string, Buffer][] =>
     Array.from({ length: count }, (_, i) => [`${folder}${String(i + 1).padStart(3, '0')}.png`, shot.bytes]);
   const limit = appStoreRules.screenshots.maxPerGroup;
@@ -105,18 +115,22 @@ export function generateFixtures(dir: string): void {
   // One screenshot for every group, half of them JPEG
   set(
     'valid-all',
-    appStoreRules.groups.map(({ id }, i) => {
-      const size = acceptedSize(id);
-      return i % 2 === 0 ? [`${id}.png`, png({ size }).bytes] : [`${id}.jpg`, jpeg({ size }).bytes];
+    appStoreRules.groups.flatMap((group, i): [string, Uint8Array][] => {
+      const [size] = acceptedSizes(group);
+      if (!size) return [];
+      return [i % 2 === 0 ? [`${group.id}.png`, png({ size }).bytes] : [`${group.id}.jpg`, jpeg({ size }).bytes]];
     }),
   );
-  set('iphone-large-only', [['large.png', png({ size: acceptedSize('iphone-di-large') }).bytes]]);
+  set('iphone-large-only', [['large.png', png({ size: acceptedSizes(firstGroup(iphone?.softenedBy))[0]! }).bytes]]);
   set('shots-over-limit', copies(limit + 1));
   set('shots-at-limit', [...copies(limit, 'en-US/'), ...copies(limit, 'ja/')]);
-  set('watch-two-sizes', [
-    ['en-US/watch.png', png({ size: acceptedSize('watch', 0) }).bytes],
-    ['ja/watch.png', png({ size: acceptedSize('watch', 1) }).bytes],
-  ]);
+  // Few enough to stay below any limit
+  set('two-locales', [...copies(3, 'en-US/'), ...copies(3, 'ja/')]);
+  const watchSizes = acceptedSizes(appStoreRules.groups.find((group) => group.sameSizeAcrossLocales));
+  set(
+    'watch-two-sizes',
+    watchSizes.slice(0, 2).map((size, i) => [`${LOCALES[i]}/watch.png`, png({ size }).bytes]),
+  );
   set('hundred', LOCALES.flatMap((locale) => copies(10, `${locale}/`)));
   // More than the 100 entries that a browser lists at a time, in one folder
   set('one-folder-120', copies(120));

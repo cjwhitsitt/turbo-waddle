@@ -13,16 +13,18 @@ export interface FileResultProps {
   file: FileView;
   /** Offered in the locale control. */
   locales: string[];
+  /** A control of the file got the focus or was changed. Safari gives no focus to a control that is clicked. */
+  onUse(id: string): void;
   /** `controlId` gets the focus back if the file moves to another section. */
   onLocale(id: string, locale: string | null, controlId: string): void;
   onGroup(id: string, groupId: string | null, controlId: string): void;
 }
 
-export function FileResult({ file, locales, onLocale, onGroup }: FileResultProps) {
+export function FileResult({ file, locales, onUse, onLocale, onGroup }: FileResultProps) {
   const { entry, findings, choices } = file;
   const facts = entry.probe?.ok ? entry.probe.facts : null;
   return (
-    <li class="file">
+    <li class="file" onFocusIn={() => onUse(entry.id)} onChange={() => onUse(entry.id)}>
       <p class="file-name">
         <FilePath path={entry.path} />
         <span class="muted">

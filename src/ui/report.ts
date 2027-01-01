@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Finding, Platform, RulesData, Severity } from '../contracts/index.ts';
 import type { AppState } from './state.ts';
-import { formatCount, formatCounts, formatLongDate, NO_PROBLEMS, SCOPE, SEVERITY_LABELS } from './text.ts';
+import {
+  escapeHidden,
+  formatCount,
+  formatCounts,
+  formatLongDate,
+  NO_PROBLEMS,
+  SCOPE,
+  SEVERITY_LABELS,
+} from './text.ts';
 import { compareSeverity, countFindings, type View } from './view.ts';
 
 export interface Report {
@@ -30,12 +38,15 @@ type ReportFinding = Report['findings'][number];
 
 export function buildReport(state: AppState, view: View, rules: RulesData): Report {
   const files = view.locales.flatMap(({ groups }) => groups.flatMap((group) => group.files));
+  const positions = new Map(files.map(({ entry }, index) => [entry.id, index]));
   const describe = ({ ruleId, severity, itemIds, message, fix, sourceUrl }: Finding): ReportFinding => ({
     ruleId,
     severity,
-    files: files
-      .filter(({ entry }) => itemIds.includes(entry.id))
-      .map(({ entry, locale }) => ({ path: entry.path, locale })),
+    // In the order of the page
+    files: itemIds
+      .flatMap((id) => positions.get(id) ?? [])
+      .sort((a, b) => a - b)
+      .map((index) => ({ path: files[index]!.entry.path, locale: files[index]!.locale })),
     message,
     fix,
     sourceUrl,
@@ -51,19 +62,10 @@ export function buildReport(state: AppState, view: View, rules: RulesData): Repo
   };
 }
 
-/**
- * Characters in a file name that could hide or reorder the text around them: controls, line
- * breaks, invisible characters, bidirectional controls and broken surrogate pairs.
- */
-const HIDDEN = /[\p{Cc}\p{Cs}\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu;
-
-const toEscape = (character: string): string =>
-  `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`;
-
 export function toJson(report: Report): string {
   // Reading the file gives the original characters back. The only raw line breaks are the layout's.
-  const json = JSON.stringify(report, null, 2);
-  return `${json.replace(HIDDEN, (character) => (character === '\n' ? character : toEscape(character)))}\n`;
+  const lines = JSON.stringify(report, null, 2).split('\n');
+  return `${lines.map(escapeHidden).join('\n')}\n`;
 }
 
 /**
@@ -72,9 +74,7 @@ export function toJson(report: Report): string {
  */
 export function escapeText(text: string): string {
   return (
-    text
-      .trim()
-      .replace(HIDDEN, toEscape)
+    escapeHidden(text.trim())
       .replace(/[\\`*_[\]<>#~|&$]/g, '\\$&')
       // At the start of a line these would make a list or a heading.
       .replace(/^[-+=]/, '\\$&')
@@ -88,7 +88,7 @@ export function escapeText(text: string): string {
 
 /** A file name as code, where nothing in it is Markdown, HTML, a link or a mention. */
 export function codeSpan(text: string): string {
-  const shown = text.replace(HIDDEN, toEscape);
+  const shown = escapeHidden(text);
   const longest = Math.max(0, ...Array.from(shown.matchAll(/`+/g), ([run]) => run.length));
   const fence = '`'.repeat(longest + 1);
   // One space on each side is removed again when the Markdown is read.
@@ -114,11 +114,11 @@ export function toMarkdown(report: Report): string {
 
   if (report.findings.length > 0) {
     lines.push('', '## Findings');
-    for (const finding of mergeSame(report.findings)) lines.push('', ...describeFinding(finding));
+    for (const finding of mergeSame(report.findings)) lines.push('', describeFinding(finding).join('\n'));
   }
   if (report.notChecked.length > 0) {
     lines.push('', `## ${formatCount(report.notChecked.length, 'file')} not checked`, '');
-    lines.push(...report.notChecked.map((path) => `- ${codeSpan(path)}`));
+    for (const path of report.notChecked) lines.push(`- ${codeSpan(path)}`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -129,7 +129,9 @@ function mergeSame(findings: ReportFinding[]): ReportFinding[] {
   for (const finding of findings) {
     const { files, ...problem } = finding;
     const key = JSON.stringify(problem);
-    merged.set(key, { ...problem, files: [...(merged.get(key)?.files ?? []), ...files] });
+    const same = merged.get(key);
+    if (same) for (const file of files) same.files.push(file);
+    else merged.set(key, { ...problem, files: [...files] });
   }
   return [...merged.values()];
 }

@@ -13,6 +13,8 @@ it.each([
   ['pt_BR/a.png', 'pt-BR'],
   ['EN-us/a.png', 'en-US'],
   ['es-419/a.png', 'es-419'],
+  ['sr-Cyrl/a.png', 'sr-Cyrl'],
+  ['en-UK/a.png', 'en-UK'],
 ])('finds the locale in %s', (path, locale) => {
   expect(localeFromPath(path)).toBe(locale);
 });
@@ -28,6 +30,11 @@ it.each([
   'en-USA/a.png',
   'english/a.png',
   'en US/a.png',
+  'my-apps/a.png',
+  'id-card/a.png',
+  'no-text/a.png',
+  'my-apps-US/a.png',
+  'is-ok/a.png',
 ])('finds no locale in %s', (path) => {
   expect(localeFromPath(path)).toBe('default');
 });

@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { fixture, fixtureSet } from '../fixtures/manifest.ts';
+import { appStoreRules } from '../src/rules-data/index.ts';
 import {
   addFiles,
   choose,
   crashWorker,
   done,
+  dropFolder,
   fileRow,
   holdWorker,
   inMemory,
+  localTime,
   open,
   recordErrors,
+  RETRIEVED_TEXT,
+  release,
   runFullFlow,
   save,
   select,
@@ -44,7 +49,16 @@ test('says that no problems were found, and still lists the rest', async ({ page
   await expect(status(page)).toContainText('No problems found by these checks. 0 errors');
   await expect(fileRow(page, 'jpeg-named.png')).toContainText('Warning');
   await expect(wholeSet(page)).toContainText('Warning');
-  await expect(wholeSet(page)).toContainText('Info');
+
+  // A locale without a screenshot that another one has is a note on any date.
+  await select(page, 'Apple TV');
+  await addFixtures(page, 'png-3840x2160');
+  await page.getByLabel('Locale of tv-or-vision.png').selectOption('Another locale…');
+  await page.getByLabel('Locale code').fill('ja');
+  await page.getByLabel('Locale code').press('Enter');
+  await expect(wholeSet(page)).toContainText('Info The ja locale has no screenshot');
+  await expect(wholeSet(page)).toContainText('Warning');
+  await expect(summary(page)).toContainText('No problems found by these checks');
 
   await addFixtures(page, 'png-wrong-size');
   await expect(summary(page)).toContainText('1 error');
@@ -63,7 +77,7 @@ test('exports both reports without breaking the policy', async ({ page }) => {
   const report = JSON.parse(json.text);
   expect(report).toMatchObject({
     complete: true,
-    rulesRetrieved: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+    rulesRetrieved: appStoreRules.retrieved,
     platforms: [
       { id: 'iphone', label: 'iPhone' },
       { id: 'ipad', label: 'iPad' },
@@ -85,7 +99,7 @@ test('exports both reports without breaking the policy', async ({ page }) => {
   expect(markdown.text).toContain('`wrong-size.png`');
   expect(markdown.text).toContain('Not an Apple rule');
   expect(markdown.text).toContain('- Platforms: iPhone, iPad\n');
-  expect(markdown.text).toContain('Rules last checked on December 31, 2026');
+  expect(markdown.text).toContain(`Rules last checked on ${RETRIEVED_TEXT}\n`);
   // Both reports have everything that the page counts.
   expect(report.findings.length).toBeGreaterThan(3);
   for (const { ruleId } of report.findings) expect(markdown.text).toContain(`Rule: \`${ruleId}\``);
@@ -114,13 +128,14 @@ test('stores nothing', async ({ page, context }) => {
 
 test('shows when the rules were checked, and when they may be out of date', async ({ page }) => {
   const notice = page.getByText('These rules may be out of date.');
-  await page.clock.setFixedTime(new Date(2027, 2, 31, 23, 59));
+  const { staleAfterDays } = appStoreRules;
+  await page.clock.setFixedTime(localTime(staleAfterDays, 23, 59));
   await open(page);
-  await expect(page.getByText('Rules last checked on December 31, 2026')).toBeVisible();
+  await expect(page.getByText(`Rules last checked on ${RETRIEVED_TEXT}`)).toBeVisible();
   await expect(page.getByText('not affiliated with Apple')).toBeVisible();
   await expect(notice).toHaveCount(0);
 
-  await page.clock.setFixedTime(new Date(2027, 3, 1, 0, 1));
+  await page.clock.setFixedTime(localTime(staleAfterDays + 1, 0, 1));
   await page.reload();
   await expect(notice).toBeVisible();
 });
@@ -222,6 +237,44 @@ test('works with the keyboard alone', async ({ page }) => {
   await expect(page.getByLabel('Display group of tv-or-vision.png')).toBeFocused();
 });
 
+test('announces the end and the counts after a folder without files', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('empty');
+  mkdirSync(folder, { recursive: true });
+  await holdWorker(page);
+  await open(page);
+  await select(page, 'iPhone');
+  await addFixtures(page, 'png-wrong-size');
+  await dropFolder(page, folder);
+  await expect(status(page)).toContainText('There were no files in what you added.');
+  await release(page);
+  await done(page, 1);
+  await expect(status(page)).toContainText(/Checked 1 file\. \d+ errors?,/);
+});
+
+test('shows a hidden character in a message instead of obeying it', async ({ page }) => {
+  await open(page);
+  await select(page, 'iPhone');
+  await addFiles(page, [inMemory('shot.x\u202egnp', readFileSync(fixture('png-opaque-alpha').path))]);
+  await done(page, 1);
+  const messages = page.locator('.file .finding');
+  await expect(messages.filter({ hasText: 'The file name ends in' })).toContainText('ends in .x\\u202egnp, but');
+  for (const text of await messages.allTextContents()) expect(text).not.toContain('\u202e');
+});
+
+test('takes only real scripts and regions as a locale', async ({ page }) => {
+  await open(page);
+  await select(page, 'iPhone');
+  await addFixtures(page, 'jpeg-named-png');
+  const control = page.getByLabel('Locale of jpeg-named.png');
+  for (const [typed, expected] of [['my-apps', null], ['is-ok', null], ['en-uk', 'en-UK'], ['zh-hant-tw', 'zh-Hant-TW']] as const) {
+    await control.selectOption('Another locale…');
+    await page.getByLabel('Locale code').fill(typed);
+    await page.getByLabel('Locale code').press('Enter');
+    if (expected === null) await expect(page.getByRole('alert')).toBeVisible();
+    else await expect(control).toHaveValue(expected);
+  }
+});
+
 test('announces a choice even if the counts stay the same', async ({ page }) => {
   await open(page);
   await select(page, 'Apple TV', 'Apple Vision Pro');
@@ -288,24 +341,36 @@ test('keeps the focus when a worse file is sorted before the one in use', async 
 
 // The dates in the rules are those of the user's calendar. In UTC, where CI runs, a page that
 // took the date in UTC would look right, so these browsers are far from it.
-for (const { timezoneId, instant, today } of [
-  // April 1 there, still March 31 in UTC
-  { timezoneId: 'Asia/Tokyo', instant: '2027-03-31T15:30:00Z', today: '2027-04-01' },
-  // March 31 there, already April 1 in UTC
-  { timezoneId: 'America/Los_Angeles', instant: '2027-04-01T05:00:00Z', today: '2027-03-31' },
+for (const { timezoneId, time, daysAhead } of [
+  // Already the next day there
+  { timezoneId: 'Asia/Tokyo', time: 'T15:30:00Z', daysAhead: 1 },
+  // Still the day before there
+  { timezoneId: 'America/Los_Angeles', time: 'T05:00:00Z', daysAhead: -1 },
 ]) {
   test.describe(`in ${timezoneId}`, () => {
     test.use({ timezoneId });
 
+    /** The instant at which it is this day there, and another day in UTC. */
+    const instantOn = (day: string, daysLater = 0) => {
+      const date = new Date(`${day}${time}`);
+      date.setUTCDate(date.getUTCDate() + daysLater - daysAhead);
+      return date;
+    };
+
     test('the local date decides what applies', async ({ page }) => {
-      const isApril = today === '2027-04-01';
-      await page.clock.setFixedTime(new Date(instant));
+      const isAhead = daysAhead > 0;
+      const { retrieved, staleAfterDays } = appStoreRules;
+      // The first day of the notice where it is later than in UTC, else the last day without it
+      await page.clock.setFixedTime(instantOn(retrieved, staleAfterDays + (isAhead ? 1 : 0)));
       await open(page);
+      await expect(page.getByText('These rules may be out of date.')).toHaveCount(isAhead ? 1 : 0);
+
+      await page.clock.setFixedTime(instantOn(isAhead ? '2027-04-01' : '2027-03-31'));
+      await page.reload();
       await select(page, 'iPhone');
       await addFixtures(page, 'png-wrong-size');
       await done(page, 1);
-      await expect(page.getByText('These rules may be out of date.')).toHaveCount(isApril ? 1 : 0);
-      expect(await severities(page, 'set.duo-upcoming')).toEqual([isApril ? 'warning' : 'info']);
+      expect(await severities(page, 'set.duo-upcoming')).toEqual([isAhead ? 'warning' : 'info']);
     });
   });
 }

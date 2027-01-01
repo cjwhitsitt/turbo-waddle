@@ -24,8 +24,9 @@ npm run test:rules
 ```
 
 The last two need the browsers from [Browser tests](README.md#browser-tests). If you can't install all
-three, run `npm run test:e2e -- --project=chromium`. CI runs everything in Chromium, Firefox and
-WebKit, except `npm run test:rules`, which needs only Chromium.
+three, run `npm run test:e2e -- --project=chromium`. CI runs the browser tests in Chromium, Firefox and
+WebKit. Two parts run only in Chromium: the files named `e2e/*.chromium.ts`, which test what only that
+browser can show, and `npm run test:rules`.
 
 ## Rules for the code
 

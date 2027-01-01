@@ -36,6 +36,7 @@ export function startChecker(
 ): Checker {
   const worker = createWorker();
   let status: 'starting' | 'ready' | 'stopped' = 'starting';
+  /** The next file is at the end, because taking the first of a long list moves all the others. */
   let queue: { id: string; file: File }[] = [];
   /** What the worker is reading. It can't be interrupted, so a removed file is only marked. */
   let current: { id: string; removed: boolean } | null = null;
@@ -46,7 +47,7 @@ export function startChecker(
   function sendNext(): void {
     // Before the first pong a slow download would look like a stuck worker.
     if (status !== 'ready' || current) return;
-    const next = queue.shift();
+    const next = queue.pop();
     if (!next) return;
     current = { id: next.id, removed: false };
     watch();
@@ -97,7 +98,8 @@ export function startChecker(
   return {
     add(files) {
       if (status === 'stopped') return;
-      queue.push(...files);
+      // Not `push(...files)`: a call can't take 100,000 arguments.
+      queue = [...files].reverse().concat(queue);
       sendNext();
     },
     remove(ids) {

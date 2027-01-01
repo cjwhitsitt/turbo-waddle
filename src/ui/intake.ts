@@ -87,7 +87,7 @@ async function readFolder(folder: FileSystemDirectoryEntry, path: string): Promi
         reader.readEntries(resolve, reject);
       });
       if (entries.length === 0) break;
-      intakes.push(...(await Promise.all(entries.map(readEntry))));
+      for (const intake of await Promise.all(entries.map(readEntry))) intakes.push(intake);
     }
   } catch {
     intakes.push({ picked: [], failed: [path] });

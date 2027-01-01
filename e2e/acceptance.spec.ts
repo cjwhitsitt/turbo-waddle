@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { fixture, fixtureSet } from '../fixtures/manifest.ts';
 import {
@@ -11,21 +10,24 @@ import {
   fileRow,
   findings,
   inMemory,
+  LIMIT,
   locale,
   open,
   readsOf,
   recordRequests,
+  requiredMessage,
   runFullFlow,
   select,
   severities,
   summary,
   test,
   tryFetch,
+  validShot,
   wholeSet,
 } from './helpers.ts';
 
-// The numbers are those of the acceptance tests that the product was specified with. Tests 8 to 10
-// are about app previews, which are not checked yet.
+// The sizes are those of the acceptance tests that the product was specified with. The limit was 10
+// there. Tests 8 to 10 are about app previews, which are not checked yet.
 
 test('acceptance 1: a valid set for every platform gives no errors', async ({ page }) => {
   await open(page);
@@ -82,23 +84,23 @@ test('acceptance 5: only large iPhone screenshots give a warning, and none give 
 
   await page.getByRole('button', { name: 'Clear all' }).click();
   await select(page, 'iPad');
-  await choose(page, 'Choose files', join(fixtureSet('valid-all'), 'ipad-13.jpg'));
+  await choose(page, 'Choose files', validShot('ipad'));
   await done(page, 1);
   expect(await severities(page, 'set.iphone-required')).toEqual(['error']);
 });
 
-test('acceptance 6: eleven screenshots are too many, but ten in each of two locales are not', async ({ page }) => {
+test('acceptance 6: one more screenshot than the limit is too many, but the limit in each of two locales is not', async ({ page }) => {
   await open(page);
   await select(page, 'iPhone');
   await choose(page, 'Choose a folder', fixtureSet('shots-over-limit'));
-  await done(page, 11);
+  await done(page, LIMIT + 1);
   expect(await severities(page, 'set.shot-count')).toEqual(['error']);
 
   await page.getByRole('button', { name: 'Clear all' }).click();
   await choose(page, 'Choose a folder', fixtureSet('shots-at-limit'));
-  await done(page, 20);
-  await expect(locale(page, 'en-US').locator('.file')).toHaveCount(10);
-  await expect(locale(page, 'ja').locator('.file')).toHaveCount(10);
+  await done(page, 2 * LIMIT);
+  await expect(locale(page, 'en-US').locator('.file')).toHaveCount(LIMIT);
+  await expect(locale(page, 'ja').locator('.file')).toHaveCount(LIMIT);
   expect(await severities(page, 'set.shot-count')).toEqual([]);
 });
 
@@ -122,11 +124,11 @@ test('acceptance 11: changing a platform, group or locale updates the results wi
 
   const group = page.getByLabel('Display group of tv-or-vision.png');
   await group.selectOption('Apple TV');
-  await expect(wholeSet(page)).toContainText('There is no Apple Vision Pro screenshot.');
+  await expect(wholeSet(page)).toContainText(requiredMessage('visionpro'));
   await expect(group).toBeFocused();
   expect(await severities(page, 'set.platform-required')).toEqual(['error']);
   await group.selectOption('Apple Vision Pro');
-  await expect(wholeSet(page)).toContainText('There is no Apple TV screenshot.');
+  await expect(wholeSet(page)).toContainText(requiredMessage('appletv'));
   // The file is in another section now, but the keyboard user is still at the same control.
   await expect(group).toBeFocused();
   await group.selectOption({ index: 0 });

@@ -27,6 +27,8 @@ const finding = (severity: Severity, itemIds: string[], change: Partial<Finding>
   ...change,
 });
 
+const FOUND = { ruleId: 'r', severity: 'info', message: 'm', fix: 'f', sourceUrl: null } as const;
+
 const file = (id: string, findings: Finding[] = [], path = `${id}.png`, locale = 'default'): FileView => ({
   entry: { id, path } as FileEntry,
   locale,
@@ -152,6 +154,14 @@ ${result.scope}
     expect(toMarkdown(stopped)).not.toContain(verdict);
     expect(toMarkdown(stopped)).toContain('incomplete');
     expect(toMarkdown(stopped)).toContain('## 1 file not checked\n\n- `x|y.png`\n');
+  });
+
+  it('lists more files than a function can take arguments', () => {
+    const ids = Array.from({ length: 200_000 }, (_, index) => `${index}`);
+    const stopped = report([], [], { phase: 'stopped', notChecked: ids });
+    expect(toMarkdown(stopped)).toContain('- `199999`\n');
+    const same = { ...report([]), findings: ids.map((path) => ({ ...FOUND, files: [{ path, locale: 'ja' }] })) };
+    expect(toMarkdown(same)).toContain('  - 200000 files:\n    - `0` (locale: ja)\n');
   });
 
   it('keeps a file name with line breaks on one line', () => {

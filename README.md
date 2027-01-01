@@ -52,7 +52,10 @@ tests older versions or phones.
 - **The rules can be out of date.** The page shows when someone last compared them with Apple's
   pages, and shows a notice when that was more than 90 days ago.
 - **Locale folders need a two-letter language code**, with an optional script or region: `ja`,
-  `en-US`, `zh-Hans`. Files in other folders get the locale "default".
+  `en-US`, `zh-Hans`. Files in other folders get the locale "default". A few other names look the
+  same: `to-do` is read as Tongan in the Dominican Republic. You can change the locale on the page.
+- **Folders with very many files take a while.** On one test computer, 10,000 small files took about
+  3 seconds and 130,000 about a minute. The page shows long lists in parts of 500 files.
 - **A file replaces an earlier one with the same path.** This also applies to files from two folders
   with the same name.
 - **App previews are not checked.** The rules file already holds Apple's limits for them. The plan is
@@ -97,7 +100,7 @@ file.
 | `npm run test:fuzz` | Reads 10,000 damaged PNG files and 10,000 damaged JPEG files |
 | `npm run check` | Checks the rules file, the license headers and the licenses of dependencies |
 | `npm run build` | Checks the rules file and builds the site in `dist/` |
-| `npm run check:dist` | Checks the built site: no network code, nothing loaded from elsewhere, size limit. Run `npm run build` first |
+| `npm run check:dist` | Checks the built site: no known network functions, nothing loaded from elsewhere, size limit. Run `npm run build` first |
 | `npm run fixtures` | Creates the test images in `fixtures/out/`. The tests do this themselves |
 | `npm run test:e2e` | Runs the browser tests against a production build |
 | `npm run test:rules` | Edits the rules file in temporary copies, builds each one and tests it in Chromium |
@@ -192,12 +195,37 @@ don't publish it.
 
 5. Stop the page with Ctrl+C and delete `example.png`.
 
+6. Run the browser tests. They take most values from the rules file, so they should still pass:
+
+   ```sh
+   npm run test:e2e
+   npm run test:rules
+   ```
+
+   Port 4173 must be free. If you haven't installed all three browsers, run
+   `npm run test:e2e -- --project=chromium`.
+
 For a real change, compare the whole file with Apple's
 [screenshot](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
 and
 [app preview](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications)
 specifications, and set `retrieved` to the day you did that. The change reaches users when you publish
 a new build.
+
+### When a rules change needs a test change
+
+A new date, another limit, new platforms, new or renamed display groups and new sizes need no change
+to the tests, apart from the saved copy in step 3. The browser tests do name some things on purpose,
+because the product was specified with them. If you change one of these, change the tests in `e2e/`
+that then fail:
+
+- The name of a platform, or the display group name of Apple TV or Apple Vision Pro.
+- The sizes 1320 × 2868 and 3840 × 2160, or the Apple Watch group and its rule of one size.
+- A required screenshot that is removed, or gets another severity or other groups.
+- The date and severities of the iPhone Duo requirement. They will change when it starts in April 2027.
+- The severity or link of a check, or a check that is turned off.
+- What a screenshot may contain or be called: `allowAlpha` and `extensions`.
+- A limit below 10. The set of 100 screenshots in `fixtures/generate.ts` has 10 in each locale.
 
 ## Hosting
 
@@ -222,21 +250,27 @@ The build puts this tag first in the `<head>` of the page:
 ```
 
 In `dist/index.html` the single quotes are written as `&#39;`, which means the same. With this tag, the
-browser blocks requests that the page's own code tries to make.
+browser stops the page from loading anything from another site, and stops its code from using `fetch`,
+`XMLHttpRequest` or `WebSocket`, even for its own site.
+
+**The tag does not block every request.** It allows scripts, styles and images from the page's own
+site, and it doesn't stop a page from opening another address. After it has loaded, this page does
+neither by itself. It opens another address only when you follow a link.
 
 **The tag does not cover the worker.** The page reads files in a web worker, a script that runs in
 the background. A worker follows the policy sent with its own file, not the one in the page, and
 GitHub Pages can't send such a header. On GitHub Pages the browser would therefore not stop a request
 from the worker. Two checks cover that gap:
 
-- `npm run check:dist` fails if any built script, the worker included, mentions `fetch`, `WebSocket`
-  or another way to reach the network.
+- `npm run check:dist` fails if any built script, the worker included, mentions one of the network
+  functions on a list, such as `fetch` and `WebSocket`. It can't find every possible way to make a
+  request. The list is in [`scripts/dist.ts`](scripts/dist.ts).
 - A browser test uses the whole page with the network turned off and fails if the page or the worker
   makes a single request. It first proves that it would notice a request from the worker.
 
 These checks run before publishing. They are not a block by the browser. If your host can send
-headers, send the same policy with every file, the worker script included, and the browser enforces
-it there too:
+headers, send the same policy with every file, the worker script included. The browser then applies
+it to the worker too:
 
 ```
 Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'

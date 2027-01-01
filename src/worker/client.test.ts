@@ -75,6 +75,14 @@ it('sends the next file only after an answer', () => {
   expect(log).toEqual(['start a', 'result a', 'start b', 'result b', 'start c', 'result c']);
 });
 
+it('takes more files at once than a function can take arguments', () => {
+  const { checker, sent, answer } = setUp();
+  const { file: content } = file('a');
+  checker.add(Array.from({ length: 200_000 }, (_, index) => ({ id: `${index}`, file: content })));
+  answer('0');
+  expect(sent).toEqual(['0', '1']);
+});
+
 it('ignores an answer for a file that is not being read', () => {
   const { checker, sent, log, answer } = setUp();
   checker.add([file('a'), file('b')]);

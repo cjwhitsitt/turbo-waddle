@@ -15,12 +15,12 @@ test('real folders can be dropped', async ({ page }) => {
       type,
       x: box.x + box.width / 2,
       y: box.y + 10,
-      data: { items: [], files: [fixtureSet('one-folder-120'), fixtureSet('shots-at-limit')], dragOperationsMask: 1 },
+      data: { items: [], files: [fixtureSet('one-folder-120'), fixtureSet('two-locales')], dragOperationsMask: 1 },
     });
   }
-  await done(page, 140);
+  await done(page, 126);
   await expect(locale(page, 'default').locator('.file')).toHaveCount(120);
-  await expect(locale(page, 'ja').locator('.file')).toHaveCount(10);
+  await expect(locale(page, 'ja').locator('.file')).toHaveCount(3);
   await page.getByText('120 files without findings').click();
   await expect(fileRow(page, 'one-folder-120/120.png')).toBeVisible();
 });

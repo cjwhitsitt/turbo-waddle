@@ -33,3 +33,14 @@ export function formatCounts(counts: Record<Severity, number>): string {
 export function formatLongDate(date: string): string {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date));
 }
+
+/**
+ * Characters in a file name that could hide or reorder the text around them: controls, line
+ * breaks, invisible characters, bidirectional controls and broken surrogate pairs.
+ */
+const HIDDEN = /[\p{Cc}\p{Cs}\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu;
+
+/** Writes hidden characters as escapes such as \u202e. */
+export function escapeHidden(text: string): string {
+  return text.replace(HIDDEN, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}

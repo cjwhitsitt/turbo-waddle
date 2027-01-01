@@ -4,7 +4,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, join } from 'node:path';
 import { expect, test as base, type Page } from '@playwright/test';
-import type { Severity } from '../src/contracts/index.ts';
+import { fixtureSet } from '../fixtures/manifest.ts';
+import type { Platform, Severity } from '../src/contracts/index.ts';
+import { appStoreRules } from '../src/rules-data/index.ts';
 import type { Report } from '../src/ui/report.ts';
 
 interface TestWindow {
@@ -125,7 +127,41 @@ export const tryFetch = (url: string): Promise<string> =>
     () => 'blocked',
   );
 
-export const ALL_PLATFORMS = ['iPhone', 'iPad', 'Mac', 'Apple TV', 'Apple Vision Pro', 'Apple Watch'];
+// What a maintainer can change in the rules file without a change to the tests. Only the data is
+// used, never the code that is tested.
+
+export const ALL_PLATFORMS = appStoreRules.platforms.map(({ label }) => label);
+
+/** How many screenshots the sets `shots-at-limit` hold for each locale. */
+export const LIMIT = appStoreRules.screenshots.maxPerGroup;
+
+/** What the page says when a platform has no screenshot. */
+export function requiredMessage(platform: Platform): string {
+  const requirement = appStoreRules.requirements.find((each) => each.platform === platform);
+  if (!requirement) throw new Error(`The rules file requires no screenshot for ${platform}.`);
+  return requirement.message;
+}
+
+/** A valid screenshot for the first display group of a platform. */
+export function validShot(platform: Platform): string {
+  const group = appStoreRules.groups.find((each) => each.platform === platform);
+  const name = readdirSync(fixtureSet('valid-all')).find((file) => file.startsWith(`${group?.id}.`));
+  if (!name) throw new Error(`There is no valid screenshot for ${platform}.`);
+  return join(fixtureSet('valid-all'), name);
+}
+
+/** The rules file's `retrieved` as the page writes it. */
+export const RETRIEVED_TEXT = localTime(0, 12).toLocaleDateString('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+/** A local time some days after the rules were last checked. */
+export function localTime(daysAfterRetrieved: number, hours: number, minutes = 0): Date {
+  const [year, month, day] = appStoreRules.retrieved.split('-').map(Number);
+  return new Date(year!, month! - 1, day! + daysAfterRetrieved, hours, minutes);
+}
 
 export async function select(page: Page, ...platforms: string[]): Promise<void> {
   for (const name of platforms) await page.getByRole('checkbox', { name, exact: true }).check();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
+import type { ProbeResult } from '../contracts/index.ts';
 import { appStoreRules as rules } from '../rules-data/index.ts';
 import { type Checker, startChecker } from '../worker/client.ts';
 import { announcement } from './announcement.ts';
@@ -17,6 +18,8 @@ import { buildView, formatDate } from './view.ts';
 
 /** Results can arrive faster than the page can be drawn, so it is drawn once for all of these. */
 const COLLECT_MS = 50;
+/** Each time, everything is worked out again. With very many files, that has to happen less often. */
+const COLLECT_MS_PER_FILE = 0.01;
 
 let lastId = 0;
 
@@ -48,25 +51,38 @@ export function App() {
 
   // Before the first paint, so that the worker loads with the page.
   useLayoutEffect(() => {
-    let collected: Action[] = [];
-    function collect(action: Action): void {
-      if (collected.length === 0) {
-        setTimeout(() => {
-          const actions = collected;
-          collected = [];
-          for (const each of actions) dispatch(each);
-        }, COLLECT_MS);
-      }
-      collected.push(action);
+    let probes = new Map<string, ProbeResult>();
+    let startedId: string | null = null;
+    let isWaiting = false;
+    function flush(): void {
+      isWaiting = false;
+      if (probes.size > 0) dispatch({ type: 'probed', probes });
+      if (startedId !== null && !probes.has(startedId)) dispatch({ type: 'started', id: startedId });
+      probes = new Map();
+      startedId = null;
+    }
+    function flushSoon(): void {
+      if (isWaiting) return;
+      isWaiting = true;
+      setTimeout(flush, Math.max(COLLECT_MS, latest.current.length * COLLECT_MS_PER_FILE));
     }
     checker.current = startChecker({
       onReady: () => {
         dispatch({ type: 'checker', status: 'ready' });
         document.documentElement.dataset.ready = '';
       },
-      onStart: (id) => collect({ type: 'started', id }),
-      onResult: (id, probe) => collect({ type: 'probed', id, probe }),
-      onStopped: () => collect({ type: 'checker', status: 'stopped' }),
+      onStart: (id) => {
+        startedId = id;
+        flushSoon();
+      },
+      onResult: (id, probe) => {
+        probes.set(id, probe);
+        flushSoon();
+      },
+      onStopped: () => {
+        flush();
+        dispatch({ type: 'checker', status: 'stopped' });
+      },
     });
   }, []);
 
@@ -168,7 +184,10 @@ export function App() {
       </footer>
       {/* Screen readers announce a new paragraph even if its text is the same as before. */}
       <div role="status" class="visually-hidden">
-        <p key={choices.current}>{notice || announcement(state, view)}</p>
+        <p key={choices.current}>
+          {notice && `${notice} `}
+          {announcement(state, view)}
+        </p>
       </div>
     </div>
   );

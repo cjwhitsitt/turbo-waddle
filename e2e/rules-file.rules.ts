@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { png } from '../fixtures/encode.ts';
 import { fixtureSet } from '../fixtures/manifest.ts';
+import { appStoreRules } from '../src/rules-data/index.ts';
 import { addFiles, choose, done, fileRow, findings, inMemory, open, select, severities } from './helpers.ts';
 import { applyEdits, test } from './rules-variant.ts';
 
@@ -39,7 +40,7 @@ test('a new platform with one display group appears, and files match it', async 
 test('a new screenshot limit changes when the count is reported, and the message', async ({ page, variants }) => {
   const url = await variants.serve([/^( {2}screenshots: \{[^}]*?maxPerGroup: )\d+/m, '$112']);
   const shots = async (count: number) => {
-    const { bytes } = png({ size: { width: 1179, height: 2556 } });
+    const bytes = readFileSync(join(fixtureSet('one-folder-120'), '001.png'));
     await addFiles(page, Array.from({ length: count }, (_, index) => inMemory(`${index}.png`, bytes)));
     await done(page, count);
     return (await findings(page)).filter(({ ruleId }) => ruleId === 'set.shot-count');
@@ -76,12 +77,12 @@ test('a requirement with another severity is reported with it', async ({ page, v
 
 test('a fallback that names an unknown group fails the build', async ({ variants }) => {
   const { dir, exitCode, output } = await variants.build([
-    /(id: 'ipad-11',[^}]*?fallbackGroupId: )(?:'[^']*'|null)/,
+    /(^ {2}groups: \[\n {4}\{\n {6}id: [^}]*?fallbackGroupId: )(?:'[^']*'|null)/m,
     "$1'no-such-group'",
   ]);
   expect(exitCode).not.toBe(0);
   expect(output).toContain('no-such-group');
-  expect(output).toContain('ipad-11');
+  expect(output).toContain(appStoreRules.groups[0]!.id);
   expect(existsSync(join(dir, 'dist'))).toBe(false);
 });
 

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Finding } from '../contracts/index.ts';
 import { FilePath } from './file-path.tsx';
+import { LongList } from './long-list.tsx';
 import { SeverityIcon } from './severity.tsx';
 import type { FileEntry } from './state.ts';
-import { formatCount, SEVERITY_LABELS } from './text.ts';
+import { escapeHidden, formatCount, SEVERITY_LABELS } from './text.ts';
 
 interface Props {
   finding: Finding;
@@ -19,23 +20,24 @@ export function FindingItem({ finding, about }: Props) {
         <strong class="severity">
           <SeverityIcon severity={severity} /> {SEVERITY_LABELS[severity]}
         </strong>{' '}
-        {message}
+        {/* It can quote the extension of a file, which is no more trusted than its name. */}
+        {escapeHidden(message)}
       </p>
       <p>
-        <strong>Fix:</strong> {fix}
+        <strong>Fix:</strong> {escapeHidden(fix)}
       </p>
       {about?.length === 0 && <p class="muted">Concerns the whole set</p>}
       {about && about.length > 0 && (
         // Long lists start closed, so that they don't push the other results away.
         <details open={about.length <= 20}>
           <summary>{formatCount(about.length, 'file')}</summary>
-          <ul class="paths">
-            {about.map(({ id, path }) => (
+          <LongList class="paths" items={about}>
+            {({ id, path }) => (
               <li key={id}>
                 <FilePath path={path} />
               </li>
-            ))}
-          </ul>
+            )}
+          </LongList>
         </details>
       )}
       <p class="muted">
