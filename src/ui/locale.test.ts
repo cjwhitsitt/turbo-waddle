@@ -44,3 +44,14 @@ it('normalizes a typed locale', () => {
   expect(normalizeLocale('French')).toBeNull();
   expect(normalizeLocale('')).toBeNull();
 });
+
+// The locales of App Store Connect, each of which a folder can be named after.
+it.each(
+  `ar-SA bn-BD ca cs da de-DE el en-AU en-CA en-GB en-US es-ES es-MX fi fr-CA fr-FR gu-IN he hi hr hu
+  id it ja kn-IN ko ml-IN mr-IN ms nl-NL no or-IN pa-IN pl pt-BR pt-PT ro ru sk sl-SI sv ta-IN te-IN
+  th tr uk ur-PK vi zh-Hans zh-Hant`.split(/\s+/),
+)('knows the App Store locale %s in any spelling', (locale) => {
+  for (const name of [locale, locale.toLowerCase(), locale.toUpperCase(), locale.replace('-', '_')]) {
+    expect(localeFromPath(`${name}/a.png`)).toBe(locale);
+  }
+});

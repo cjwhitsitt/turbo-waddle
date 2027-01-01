@@ -18,6 +18,7 @@ import {
   recordErrors,
   release,
   requiredMessage,
+  save,
   select,
   summary,
   test,
@@ -202,4 +203,31 @@ test('the same path replaces the earlier file, and a cleared file can be chosen 
   await expect(page.getByRole('button', { name: 'Choose files' })).toBeFocused();
   await choose(page, 'Choose files', path);
   await done(page, 1);
+});
+
+test('a long list in a finding grows by keyboard, and the reports name every file', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('many');
+  mkdirSync(folder, { recursive: true });
+  const shot = readFileSync(join(fixtureSet('two-locales'), 'ja', '001.png'));
+  const count = Math.max(520, appStoreRules.screenshots.maxPerGroup + 1);
+  for (let index = 1; index <= count; index += 1) writeFileSync(join(folder, `${index}.png`), shot);
+  await open(page);
+  await select(page, 'iPhone');
+  await dropFolder(page, folder);
+  await expect(summary(page)).toContainText(`Checked ${count} files.`, { timeout: 20_000 });
+
+  await wholeSet(page).locator('summary').filter({ hasText: `${count} files` }).click();
+  const listed = wholeSet(page).locator('.paths li');
+  await expect(listed).toHaveCount(500);
+  const more = wholeSet(page).getByRole('button', { name: /^Show/ });
+  await more.focus();
+  await more.press('Enter');
+  await expect(listed.nth(500)).toBeFocused();
+
+  // The lists of files on the page still show only a part. The reports don't.
+  for (const format of ['JSON', 'Markdown'] as const) {
+    const { text } = await save(page, format);
+    const named = new Set(text.match(/many\/\d+\.png/g));
+    expect(named.size, format).toBe(count);
+  }
 });
